@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
       notes:
-        description: Text of the release description (Markdown or HTML, e.g. an image)
+        description: Release description (Markdown or HTML). Empty uses the version's section of CHANGELOG.md
         type: string
         default: ""
 
@@ -24,19 +24,55 @@ permissions:
   contents: read
 
 jobs:
+  # First, so a missing changelog section or key fails in seconds.
+  prepare:
+    name: Release notes and signing key
+    runs-on: ubuntu-latest
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          REQUIRED: "true"
+        run: ./tool/prepare_signing_key.sh
+
+      - name: Release notes
+        id: notes
+        env:
+          NOTES: ${{ inputs.notes }}
+        run: |
+          changelog=$(./tool/release_notes.sh)
+          end="notes-$(uuidgen)"
+          {
+            echo "notes<<$end"
+            printf '%s\n' "${NOTES:-$changelog}"
+            echo "$end"
+          } >> "$GITHUB_OUTPUT"
+
   checks:
+    needs: prepare
     if: inputs.run_checks
     uses: ./.github/workflows/checks.yml
 
   android:
-    needs: checks
+    needs: [prepare, checks]
     # Build even when the checks were skipped on purpose.
-    if: ${{ !cancelled() && (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' &&
+      (needs.checks.result == 'success' || needs.checks.result == 'skipped') }}
     uses: ./.github/workflows/android-build.yml
+    with:
+      require_release_key: true
+    secrets: inherit
 
   publish:
     name: Publish GitHub Release
-    needs: android
+    needs: [prepare, android]
+    if: ${{ !cancelled() && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,5 +90,5 @@ jobs:
           target_commitish: ${{ github.sha }}
           make_latest: true
           generate_release_notes: false
-          body: ${{ inputs.notes }}
+          body: ${{ needs.prepare.outputs.notes }}
           files: ${{ needs.android.outputs.artifact }}.apk

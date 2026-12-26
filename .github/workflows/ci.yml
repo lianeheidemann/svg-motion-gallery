@@ -1,3 +1,5 @@
+# On every push and pull request: the checks, then the APK as an artifact.
+# Publishing is done only by release.yml.
 name: CI
 
 on:
@@ -5,14 +7,7 @@ on:
     branches: ["**"]
     paths-ignore: ["**.md"]
   pull_request:
-  # Actions → CI → Run workflow. Tick "release" to publish the APK as a new
-  # GitHub Release (v<version>-build<run>); older releases are kept.
   workflow_dispatch:
-    inputs:
-      release:
-        description: Publish the APK as a GitHub Release
-        type: boolean
-        default: false
 
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
@@ -28,26 +23,5 @@ jobs:
   android:
     needs: checks
     uses: ./.github/workflows/android-build.yml
-
-  release:
-    name: Publish GitHub Release
-    needs: android
-    if: github.event_name == 'workflow_dispatch' && inputs.release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download APK
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ needs.android.outputs.artifact }}
-
-      - name: Create release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.android.outputs.tag }}
-          name: SVG Motion Gallery ${{ needs.android.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          make_latest: true
-          generate_release_notes: false
-          files: ${{ needs.android.outputs.artifact }}.apk
+    # Absent for forks and Dependabot: those APKs get a one-off test key.
+    secrets: inherit

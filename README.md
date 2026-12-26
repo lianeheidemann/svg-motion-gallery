@@ -24,7 +24,6 @@
   <a href="https://github.com/lianeheidemann/svg-motion-gallery/actions/workflows/release.yml"><img height="21" alt="Release" src="https://img.shields.io/github/actions/workflow/status/lianeheidemann/svg-motion-gallery/release.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Release&labelColor=0D1117" /></a>
   <a href="https://github.com/lianeheidemann/svg-motion-gallery/releases/latest"><img height="21" alt="Latest release" src="https://img.shields.io/github/v/release/lianeheidemann/svg-motion-gallery?include_prereleases&style=for-the-badge&logo=github&logoColor=white&label=release&labelColor=0D1117&color=2563EB" /></a>
   <br>
-  <img height="21" alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-2563EB?style=for-the-badge&labelColor=0D1117" />
   <img height="21" alt="Flutter 3.47" src="https://img.shields.io/badge/Flutter-3.47-02569B?style=for-the-badge&labelColor=0D1117&logo=flutter&logoColor=white" />
   <img height="21" alt="Dart 3.13" src="https://img.shields.io/badge/Dart-3.13-0175C2?style=for-the-badge&labelColor=0D1117&logo=dart&logoColor=white" />
   <img height="21" alt="Platform: Android" src="https://img.shields.io/badge/platform-Android-3DDC84?style=for-the-badge&labelColor=0D1117&logo=android&logoColor=white" />
@@ -137,18 +136,29 @@ The samples are copied to the gallery **on first launch** or via *Settings → R
 
 | Workflow | Purpose |
 |---|---|
-| `ci.yml` | On every push and PR: checks and the APK as an artifact. With **release** ticked in *Run workflow*, it publishes the Release. |
-| `release.yml` | *Actions → Release → Run workflow*: optional checks, APK and publishing as `v<version>-build<n>`, with an optional `notes` text (Markdown or HTML, e.g. an image) as the release description. Only listed once the file is on the default branch. |
+| `ci.yml` | On every push and PR: checks and the APK as an artifact. |
+| `release.yml` | *Actions → Release → Run workflow*: publishes a version (see [Releasing](#releasing)). Only listed once the file is on the default branch. |
 | `checks.yml`, `android-build.yml` | Reusable parts. |
 
 Dependabot updates packages and actions weekly.
+
+## Releasing
+
+1. Change `version` in `pubspec.yaml`, the only place the version is written.
+2. Add a `## [x.y.z]` section to [CHANGELOG.md](CHANGELOG.md).
+3. Run *Actions → Release*. It publishes `v<version>-build<n>` with that section as the description, or with the `notes` text (Markdown or HTML, e.g. an image) when given. It stops if the section or the signing key is missing.
+
+Android installs an update only if it has the **same signing key** and a **higher versionCode** than the installed app:
+
+- The key lives in two repository secrets, `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` (*Settings → Secrets and variables → Actions*), never in the code. **Keep a copy outside GitHub**: a lost key cannot be recreated, and everyone would have to uninstall the app to get a new version.
+- Without the secrets (forks, Dependabot) CI signs the APK with a one-off key and ends its name in `-test`. It works, but does not install over another version.
+- The versionCode is the build time in minutes, so it always grows.
 
 ## Limitations
 
 - The lightweight mode (`flutter_svg`) does not run animations or filters.
 - Editing `path` nodes and opening files through Android's "Share/Open with" do not exist yet.
 - Gradients: the center and radius of a radial gradient, `spreadMethod` and `gradientTransform` are kept but not editable. The continuous mode works from the markup (shape and path boxes, transforms, editor groups), so it ignores stroke width, text metrics and animations.
-- The release APK uses the debug key; for a store, set up a keystore.
 - Android only: there are no iOS or web versions.
 
 ## Other Previews
