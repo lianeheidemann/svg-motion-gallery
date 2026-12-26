@@ -7,12 +7,13 @@ import '../../app_scope.dart';
 import '../../l10n/l10n.dart';
 import '../../services/device_storage.dart';
 import '../../state/library_controller.dart';
-import '../../widgets/app_bar_toggles.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/notices.dart';
-import '../settings/settings_screen.dart';
 import '../viewer/viewer_screen.dart';
 import 'access_banner.dart';
+import 'access_prompt.dart';
+import 'gallery_bars.dart';
+import 'gallery_empty_state.dart';
 import 'svg_card.dart';
 
 /// Home screen: filters, search, the animated grid, the theme and language
@@ -80,25 +81,7 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
     final library = _library!;
     if (_promptStarted || library.isLoading || library.deviceAccess != DeviceAccess.denied) return;
     _promptStarted = true;
-    unawaited(_promptForAccess());
-  }
-
-  Future<void> _promptForAccess() async {
-    final library = _library!;
-    if (!await library.shouldPromptForDevice()) return;
-    await library.markDevicePrompted();
-    if (!mounted) return;
-    final l10n = context.l10n;
-    final allow = await showChoiceDialog(
-      context,
-      icon: Icons.sd_storage_outlined,
-      title: l10n.devicePromptTitle,
-      message: l10n.devicePromptMessage,
-      confirm: l10n.deviceAllow,
-      confirmKey: const Key('device-allow'),
-      decline: l10n.deviceNotNow,
-    );
-    if (allow == true) await library.requestDeviceAccess();
+    unawaited(promptForDeviceAccess(context, library));
   }
 
   void _toggleSearch() {
@@ -190,7 +173,19 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
         if (!didPop) _clearSelection();
       },
       child: Scaffold(
-        appBar: _selecting ? _selectionBar(l10n) : _mainBar(l10n),
+        appBar: _selecting
+            ? SelectionBar(
+                count: _selected.length,
+                onClear: _clearSelection,
+                onSelectAll: _selectAll,
+                onDelete: _deleteSelected,
+              )
+            : GalleryBar(
+                paused: _paused,
+                searching: _searching,
+                onTogglePause: () => setState(() => _paused = !_paused),
+                onToggleSearch: _toggleSearch,
+              ),
         body: ListenableBuilder(
           listenable: library,
           builder: (context, _) => Column(
@@ -240,92 +235,11 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
     );
   }
 
-  PreferredSizeWidget _mainBar(AppLocalizations l10n) {
-    final theme = Theme.of(context);
-    return AppBar(
-      toolbarHeight: 68,
-      titleSpacing: AppSpacing.pageGutter,
-      title: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.asset('assets/icon/app_logo.png', width: 38, height: 38),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.appTitle, overflow: TextOverflow.ellipsis),
-                Text(
-                  l10n.gallerySubtitle,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: GalleryColors.of(context).muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        IconButton(
-          key: const Key('pause-all'),
-          tooltip: _paused ? l10n.resumeAll : l10n.pauseAll,
-          onPressed: () => setState(() => _paused = !_paused),
-          icon: Icon(
-            _paused ? Icons.play_circle_outline_rounded : Icons.pause_circle_outline_rounded,
-          ),
-        ),
-        IconButton(
-          tooltip: _searching ? l10n.closeSearch : l10n.search,
-          onPressed: _toggleSearch,
-          icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
-        ),
-        const ThemeToggleButton(),
-        const LanguageToggleButton(),
-        IconButton(
-          tooltip: l10n.settingsTitle,
-          onPressed: () =>
-              Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
-          icon: const Icon(Icons.settings_outlined),
-        ),
-        const SizedBox(width: 4),
-      ],
-    );
-  }
-
-  PreferredSizeWidget _selectionBar(AppLocalizations l10n) => AppBar(
-    toolbarHeight: 68,
-    leading: IconButton(
-      tooltip: l10n.close,
-      onPressed: _clearSelection,
-      icon: const Icon(Icons.close_rounded),
-    ),
-    title: Text(l10n.selectedCount(_selected.length)),
-    actions: [
-      IconButton(
-        tooltip: l10n.selectAll,
-        onPressed: _selectAll,
-        icon: const Icon(Icons.select_all_rounded),
-      ),
-      IconButton(
-        key: const Key('delete-selected'),
-        tooltip: l10n.deleteSelected,
-        onPressed: _deleteSelected,
-        icon: const Icon(Icons.delete_outline_rounded),
-      ),
-      const SizedBox(width: 4),
-    ],
-  );
-
   Widget _content(LibraryController library) {
     final l10n = context.l10n;
     if (library.isLoading) return const Center(child: CircularProgressIndicator());
     final visible = library.visible;
-    if (visible.isEmpty) return _emptyState(library);
+    if (visible.isEmpty) return GalleryEmptyState(library: library);
     final ids = [for (final document in visible) document.id];
     final grid = GridView.builder(
       controller: _grid,
@@ -362,52 +276,5 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
             )
           : grid,
     );
-  }
-
-  Widget _emptyState(LibraryController library) {
-    final l10n = context.l10n;
-    if (library.query.isNotEmpty) {
-      return EmptyState(
-        icon: Icons.search_off_rounded,
-        title: l10n.emptySearchTitle,
-        message: l10n.emptySearchMessage,
-      );
-    }
-    return switch (library.filter) {
-      GalleryFilter.favorites => EmptyState(
-        icon: Icons.favorite_border_rounded,
-        title: l10n.emptyFavoritesTitle,
-        message: l10n.emptyFavoritesMessage,
-      ),
-      GalleryFilter.recent => EmptyState(
-        icon: Icons.history_rounded,
-        title: l10n.emptyRecentTitle,
-        message: l10n.emptyRecentMessage,
-      ),
-      GalleryFilter.adaptive => EmptyState(
-        icon: Icons.contrast_rounded,
-        title: l10n.emptyAdaptiveTitle,
-        message: l10n.emptyAdaptiveMessage,
-      ),
-      GalleryFilter.all => switch (library.deviceAccess) {
-        DeviceAccess.denied => EmptyState(
-          icon: Icons.sd_storage_outlined,
-          title: l10n.emptyLibraryTitle,
-          message: l10n.emptyDeviceDeniedMessage,
-          action: FilledButton(
-            onPressed: library.requestDeviceAccess,
-            child: Text(l10n.deviceAllow),
-          ),
-        ),
-        _ => EmptyState(
-          icon: Icons.collections_outlined,
-          title: l10n.emptyLibraryTitle,
-          message: l10n.emptyLibraryMessage,
-          action: library.supportsDevice
-              ? FilledButton(onPressed: library.refreshDevice, child: Text(l10n.deviceSearchAgain))
-              : null,
-        ),
-      },
-    };
   }
 }
