@@ -11,10 +11,10 @@ import '../../data/svg_document.dart';
 import '../../l10n/l10n.dart';
 import '../../state/library_controller.dart';
 import '../../widgets/app_bar_toggles.dart';
+import '../../widgets/favorite_button.dart';
 import '../../widgets/svg_actions_menu.dart';
 import '../../widgets/svg_preview.dart';
 import '../editor/editor_screen.dart';
-import '../gallery/svg_card.dart';
 import 'viewer_widgets.dart';
 
 /// Shows one SVG at a time (swipe or arrows to move through [documentIds])

@@ -207,13 +207,7 @@ class SvgTransformEdit {
       opacity: double.tryParse(wrapper.getAttribute('opacity') ?? '') ?? 1,
     );
     for (final match in _function.allMatches(wrapper.getAttribute('transform') ?? '')) {
-      final numbers = match
-          .group(2)!
-          .trim()
-          .split(RegExp(r'[\s,]+'))
-          .map(double.tryParse)
-          .whereType<double>()
-          .toList();
+      final numbers = parseNumbers(match.group(2)!);
       if (numbers.isEmpty) continue;
       values = switch (match.group(1)) {
         'translate' => values.copyWith(
@@ -229,16 +223,10 @@ class SvgTransformEdit {
       };
     }
     // The width/height the user set, when they still match the transform.
-    final noted = (wrapper.getAttribute(_factorsAttribute) ?? '')
-        .trim()
-        .split(RegExp(r'\s+'))
-        .map(double.tryParse)
-        .toList();
-    if (noted.length == 2 && noted[0] != null && noted[1] != null && noted[0]! > 0) {
-      final w = noted[0]!;
-      final h = noted[1]!;
-      final shownRatio = values.heightFactor;
-      if ((shownRatio - h / w).abs() < 0.01) {
+    final noted = parseNumbers(wrapper.getAttribute(_factorsAttribute) ?? '');
+    if (noted.length == 2 && noted[0] > 0) {
+      final [w, h] = noted;
+      if ((values.heightFactor - h / w).abs() < 0.01) {
         values = values.copyWith(scale: values.scale / w, widthFactor: w, heightFactor: h);
       }
     }
