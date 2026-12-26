@@ -7,7 +7,7 @@ import 'package:svg_motion_gallery/src/services/device_storage.dart';
 import 'package:svg_motion_gallery/src/services/device_storage_memory.dart';
 import 'package:svg_motion_gallery/src/state/library_controller.dart';
 
-import 'helpers.dart';
+import 'support/app.dart';
 
 const _plain =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="4" height="4"/></svg>';

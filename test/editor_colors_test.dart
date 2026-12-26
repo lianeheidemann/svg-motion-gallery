@@ -3,64 +3,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:svg_motion_gallery/src/app_scope.dart';
 import 'package:svg_view/svg_view.dart';
 
-import 'helpers.dart';
+import 'support/editor.dart';
 
 const _red =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#FF0000"/></svg>';
 
 /// Adds `red.svg` and opens it in the editor.
-Future<AppServices> _openRedInEditor(WidgetTester tester, {String svg = _red}) async {
-  final services = (await tester.runAsync(
-    () => createTestServices(files: [(name: 'red.svg', content: svg)]),
-  ))!;
-  await pumpApp(tester, services);
-  await tester.tap(find.text('red.svg'));
-  await tester.pumpAndSettle();
-  await tester.scrollUntilVisible(
-    find.byKey(const Key('edit-svg')),
-    300,
-    scrollable: find.byType(Scrollable).first,
-  );
-  await tester.tap(find.byKey(const Key('edit-svg')));
-  await tester.pumpAndSettle();
-  return services;
-}
+Future<AppServices> _openRedInEditor(WidgetTester tester, {String svg = _red}) =>
+    openSvgInEditor(tester, svg, name: 'red.svg');
 
-Future<void> _tapTab(WidgetTester tester, String label) async {
-  final tab = find.byTooltip(label, skipOffstage: false);
-  await tester.ensureVisible(tab);
-  await tester.pumpAndSettle();
-  await tester.tap(tab);
-  await tester.pumpAndSettle();
-}
+Future<String> _save(WidgetTester tester, AppServices services) async =>
+    (await saveEditor(tester, services, 'red.svg')).toUpperCase();
 
 /// Selects the layer named [label] in the Layers tab, then opens Colors.
 Future<void> _selectLayerThenColors(WidgetTester tester, String label) async {
-  await _tapTab(tester, 'Camadas');
+  await tapTab(tester, 'Camadas');
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
-  await _tapTab(tester, 'Cores');
-}
-
-/// Taps a swatch of the ready-made palette by its hex code.
-Future<void> _pickPreset(WidgetTester tester, String hex) async {
-  final swatch = find.descendant(
-    of: find.byKey(const Key('preset-palette')),
-    matching: find.bySemanticsLabel(hex),
-  );
-  await tester.ensureVisible(swatch);
-  await tester.pumpAndSettle();
-  await tester.tap(swatch);
-  await tester.pumpAndSettle();
-}
-
-Future<String> _save(WidgetTester tester, AppServices services) async {
-  await tester.tap(find.byKey(const Key('save')));
-  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-  await tester.pumpAndSettle();
-  expect(find.text('Alterações salvas'), findsOneWidget);
-  final doc = services.library.documents.firstWhere((d) => d.name == 'red.svg');
-  return services.library.contentOf(doc).toUpperCase();
+  await tapTab(tester, 'Cores');
 }
 
 void main() {
@@ -68,7 +28,7 @@ void main() {
     tester,
   ) async {
     await _openRedInEditor(tester);
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
 
     // Nothing selected ("Todas"): the palette paints every layer.
     expect(find.text('Documento'), findsNothing);
@@ -88,7 +48,7 @@ void main() {
     await _openRedInEditor(tester);
     expect(find.byKey(const Key('before-after')), findsNothing);
 
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
     final compare = find.byKey(const Key('before-after'));
     expect(compare, findsOneWidget);
     expect(find.text('Antes'), findsOneWidget);
@@ -100,7 +60,7 @@ void main() {
     await tester.pump();
     expect(tester.getCenter(handle).dx, greaterThan(before + 40));
 
-    await _tapTab(tester, 'Camadas');
+    await tapTab(tester, 'Camadas');
     expect(find.byKey(const Key('before-after')), findsNothing);
   });
 
@@ -120,7 +80,7 @@ void main() {
     await tester.pump();
     expect(stage()!.isPlaying, isTrue);
 
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
     expect(stage()!.isPlaying, isFalse);
     expect(tester.widget<IconButton>(find.byKey(const Key('stage-play'))).onPressed, isNotNull);
     final views = tester.widgetList<SvgView>(find.byType(SvgView)).toList();
@@ -128,18 +88,18 @@ void main() {
     final before = views.firstWhere((v) => v.controller == null);
     expect(before.autoplay, isFalse, reason: 'the original starts paused');
 
-    await _tapTab(tester, 'Camadas');
+    await tapTab(tester, 'Camadas');
     expect(stage()!.isPlaying, isTrue);
   });
 
   testWidgets('colors: after changing the window, before and after share it', (tester) async {
     await _openRedInEditor(tester);
-    await _tapTab(tester, 'Janela');
+    await tapTab(tester, 'Janela');
     await tester.ensureVisible(find.byKey(const Key('ratio-16:9')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ratio-16:9')));
     await tester.pumpAndSettle();
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
 
     final views = tester.widgetList<SvgView>(find.byType(SvgView)).toList();
     expect(views, hasLength(2));
@@ -158,7 +118,7 @@ void main() {
           '<g fill="none" stroke="#0000FF" stroke-width="1"><path d="M0 5 L10 5"/></g></svg>',
     );
     await _selectLayerThenColors(tester, 'Caminho');
-    await _pickPreset(tester, '#3B82F6');
+    await pickPreset(tester, '#3B82F6');
     final saved = await _save(tester, services);
     expect(saved, isNot(contains('FILL="#')), reason: 'the line was not turned into a blob');
     expect(saved, contains('STROKE="#3B82F6"'), reason: 'the stroke got the new color');
@@ -173,9 +133,9 @@ void main() {
         '<path d="M1 5 Q5 9 9 5" fill="none" stroke="#00FF00"/></svg>';
     // All selected (nothing ticked): the rect's fill and the path's stroke.
     final services = await _openRedInEditor(tester, svg: svg);
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
     expect(find.text('Remover preenchimento'), findsNothing);
-    await _pickPreset(tester, '#3B82F6');
+    await pickPreset(tester, '#3B82F6');
     final saved = await _save(tester, services);
     expect(RegExp('#3B82F6').allMatches(saved).length, 2, reason: 'rect fill + path stroke');
     expect(saved, contains('FILL="NONE"'), reason: 'the line never gets a fill');
@@ -190,7 +150,7 @@ void main() {
           '<rect width="5" height="10" fill="#0000FF"/>'
           '<rect x="5" width="5" height="10" fill="#00FF00"/></svg>',
     );
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
     await tester.tap(find.byKey(const Key('eyedropper')));
     await tester.pumpAndSettle();
     expect(find.text('Toque no desenho para pegar uma cor'), findsOneWidget);
@@ -224,8 +184,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Editando a versão clara — toque para a escura'), findsOneWidget);
 
-    await _tapTab(tester, 'Cores');
-    await _pickPreset(tester, '#3B82F6');
+    await tapTab(tester, 'Cores');
+    await pickPreset(tester, '#3B82F6');
     final saved = await _save(tester, services);
     expect(saved, contains('#3B82F6'));
     expect(saved, contains('#000011'), reason: 'the dark version is untouched');
@@ -337,7 +297,7 @@ void main() {
 
   testWidgets('colors: a ruler with icon tabs adjusts the painted color', (tester) async {
     final services = await _openRedInEditor(tester);
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
     expect(find.byType(Slider), findsNothing, reason: 'the bars are gone');
     expect(find.text('Matiz'), findsOneWidget);
     expect(find.text('Saturação'), findsOneWidget);
@@ -355,7 +315,7 @@ void main() {
 
   testWidgets('colors: the reset button puts back what the ruler changed', (tester) async {
     final services = await _openRedInEditor(tester);
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
     IconButton reset() => tester.widget<IconButton>(find.byKey(const Key('adjust-reset')));
     expect(reset().onPressed, isNull, reason: 'nothing changed yet');
 
@@ -389,7 +349,7 @@ void main() {
           '<path d="M1 5 Q5 9 9 5" fill="none" stroke="#00FF00"/></svg>',
     );
     await _selectLayerThenColors(tester, 'Caminho');
-    await _pickPreset(tester, '#3B82F6');
+    await pickPreset(tester, '#3B82F6');
     final saved = await _save(tester, services);
     expect(saved, contains('#FF0000'), reason: 'the rect is untouched');
     expect(saved, contains('STROKE="#3B82F6"'));
@@ -481,12 +441,12 @@ void main() {
 
   testWidgets('layer paint: the same palette sets the fill of the selected layer', (tester) async {
     final services = await _openRedInEditor(tester);
-    await _tapTab(tester, 'Camadas');
+    await tapTab(tester, 'Camadas');
     await tester.tap(find.text('Retângulo'));
     await tester.pumpAndSettle();
-    await _tapTab(tester, 'Cores');
+    await tapTab(tester, 'Cores');
 
-    await _pickPreset(tester, '#3B82F6');
+    await pickPreset(tester, '#3B82F6');
     final saved = await _save(tester, services);
     expect(saved, contains('FILL="#3B82F6"'));
   });

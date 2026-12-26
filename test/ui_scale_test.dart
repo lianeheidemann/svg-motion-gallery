@@ -7,7 +7,7 @@ import 'package:svg_motion_gallery/src/features/gallery/svg_card.dart';
 import 'package:svg_motion_gallery/src/services/device_storage_memory.dart';
 import 'package:svg_motion_gallery/src/state/settings_controller.dart';
 
-import 'helpers.dart';
+import 'support/app.dart';
 
 const _svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="4" height="4"/></svg>';
@@ -16,12 +16,11 @@ Future<AppServices> _services(
   WidgetTester tester, {
   double uiScale = AppSettings.defaultUiScale,
   MemoryDeviceStorage? phone,
-}) async => (await tester.runAsync(
-  () => createTestServices(
-    settings: AppSettings(uiScale: uiScale),
-    device: phone,
-  ),
-))!;
+}) => testServices(
+  tester,
+  settings: AppSettings(uiScale: uiScale),
+  device: phone,
+);
 
 /// How many cards sit side by side in the first row of the gallery.
 int _columns(WidgetTester tester) {

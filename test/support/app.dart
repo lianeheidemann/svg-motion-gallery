@@ -74,3 +74,14 @@ List<String> bundledDemos() {
     ...found.where((name) => !demoAssets.contains(name)),
   ];
 }
+
+/// [createTestServices] from inside a widget test, where real I/O needs
+/// [WidgetTester.runAsync].
+Future<AppServices> testServices(
+  WidgetTester tester, {
+  DeviceStorage? device,
+  List<({String name, String content})> files = const [],
+  AppSettings settings = const AppSettings(uiScale: 1),
+}) async => (await tester.runAsync(
+  () => createTestServices(device: device, files: files, settings: settings),
+))!;

@@ -3,7 +3,7 @@ import 'package:svg_motion_gallery/src/data/svg_repository.dart';
 import 'package:svg_motion_gallery/src/data/svg_storage.dart';
 import 'package:svg_motion_gallery/src/state/library_controller.dart';
 
-import 'helpers.dart';
+import 'support/app.dart';
 
 const _valid =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';

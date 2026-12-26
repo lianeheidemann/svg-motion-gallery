@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:svg_motion_gallery/src/app_scope.dart';
 import 'package:svg_motion_gallery/src/services/device_storage_memory.dart';
 
-import 'helpers.dart';
+import 'support/app.dart';
 
 const _svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="4" height="4"/></svg>';
@@ -14,9 +13,6 @@ MemoryDeviceStorage _phone({bool granted = false}) => MemoryDeviceStorage(grante
   ..addFile('$_dir/alpha.svg', _svg, modified: DateTime(2100, 3))
   ..addFile('$_dir/beta.svg', _svg, modified: DateTime(2100, 2))
   ..addFile('$_dir/gamma.svg', _svg, modified: DateTime(2100));
-
-Future<AppServices> _services(WidgetTester tester, [MemoryDeviceStorage? phone]) async =>
-    (await tester.runAsync(() => createTestServices(device: phone)))!;
 
 /// The user leaves for the system screen and comes back.
 Future<void> _returnToApp(WidgetTester tester) async {
@@ -30,7 +26,7 @@ void main() {
     tester,
   ) async {
     final phone = _phone();
-    await pumpApp(tester, await _services(tester, phone));
+    await pumpApp(tester, await testServices(tester, device: phone));
 
     expect(find.text('Mostrar seus SVGs'), findsOneWidget);
     await tester.tap(find.byKey(const Key('device-allow')));
@@ -53,7 +49,7 @@ void main() {
 
   testWidgets('"Not now" leaves a banner that can ask again or be dismissed', (tester) async {
     final phone = _phone();
-    await pumpApp(tester, await _services(tester, phone));
+    await pumpApp(tester, await testServices(tester, device: phone));
 
     await tester.tap(find.text('Agora não'));
     await tester.pumpAndSettle();
@@ -71,7 +67,7 @@ void main() {
 
   testWidgets('an empty gallery offers access, then a new search', (tester) async {
     final phone = MemoryDeviceStorage();
-    final services = await _services(tester, phone);
+    final services = await testServices(tester, device: phone);
     await pumpApp(tester, services);
     await tester.tap(find.text('Agora não'));
     await tester.pumpAndSettle();
@@ -90,7 +86,7 @@ void main() {
   });
 
   testWidgets('platforms without file access show nothing about the phone', (tester) async {
-    await pumpApp(tester, await _services(tester));
+    await pumpApp(tester, await testServices(tester));
 
     expect(find.text('Mostrar seus SVGs'), findsNothing);
     expect(find.text('Mostrar os SVGs do celular'), findsNothing);
@@ -99,7 +95,7 @@ void main() {
 
   testWidgets('long press selects several files and deletes them from the phone', (tester) async {
     final phone = _phone(granted: true);
-    await pumpApp(tester, await _services(tester, phone));
+    await pumpApp(tester, await testServices(tester, device: phone));
     expect(find.text('Mostrar seus SVGs'), findsNothing);
 
     await tester.longPress(find.text('alpha.svg'));
@@ -130,7 +126,7 @@ void main() {
     tester,
   ) async {
     final phone = _phone(granted: true);
-    await pumpApp(tester, await _services(tester, phone));
+    await pumpApp(tester, await testServices(tester, device: phone));
 
     await tester.longPress(find.text('alpha.svg'));
     await tester.pumpAndSettle();
@@ -148,7 +144,7 @@ void main() {
 
   testWidgets('select all covers what the filter shows, demos included', (tester) async {
     final phone = _phone(granted: true);
-    final services = await _services(tester, phone);
+    final services = await testServices(tester, device: phone);
     await pumpApp(tester, services);
 
     await tester.longPress(find.text('alpha.svg'));
@@ -164,7 +160,7 @@ void main() {
 
   testWidgets('a phone file card offers rename, duplicate, share and delete', (tester) async {
     final phone = _phone(granted: true);
-    await pumpApp(tester, await _services(tester, phone));
+    await pumpApp(tester, await testServices(tester, device: phone));
 
     await tester.tap(find.byTooltip('Mais ações').first);
     await tester.pumpAndSettle();
@@ -183,7 +179,7 @@ void main() {
 
   testWidgets('duplicating a phone file makes a new file in the app folder', (tester) async {
     final phone = _phone(granted: true);
-    final services = await _services(tester, phone);
+    final services = await testServices(tester, device: phone);
     await pumpApp(tester, services);
 
     // Its markup has not been read: duplicating reads it first.
@@ -201,7 +197,7 @@ void main() {
 
   testWidgets('the pencil next to the name renames the file on the phone', (tester) async {
     final phone = _phone(granted: true);
-    await pumpApp(tester, await _services(tester, phone));
+    await pumpApp(tester, await testServices(tester, device: phone));
     await tester.tap(find.text('alpha.svg'));
     await tester.pumpAndSettle();
 
@@ -226,7 +222,7 @@ void main() {
     tester,
   ) async {
     final phone = _phone(granted: true);
-    await pumpApp(tester, await _services(tester, phone));
+    await pumpApp(tester, await testServices(tester, device: phone));
 
     await tester.tap(find.text('alpha.svg'));
     await tester.pumpAndSettle();

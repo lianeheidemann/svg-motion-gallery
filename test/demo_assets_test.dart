@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'helpers.dart';
+import 'support/app.dart';
 
 void main() {
   testWidgets('the gallery demos are whatever .svg files assets/svgs/ holds', (tester) async {

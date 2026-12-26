@@ -6,7 +6,7 @@ import 'package:svg_motion_gallery/src/app_scope.dart';
 import 'package:svg_motion_gallery/src/features/editor/editor_controller.dart';
 import 'package:svg_motion_gallery/src/features/editor/panels/layers/theme_badge.dart';
 
-import 'helpers.dart';
+import 'support/editor.dart';
 
 /// Dark by default; light has its own background color and shows the sun.
 const _themed =
@@ -23,31 +23,11 @@ const _sunCircle = ElementPath([2, 0]);
 const _dot = ElementPath([3]);
 
 /// Adds `themed.svg` and opens it in the editor (the test app is dark).
-Future<AppServices> _openInEditor(WidgetTester tester, {String svg = _themed}) async {
-  final services = (await tester.runAsync(
-    () => createTestServices(files: [(name: 'themed.svg', content: svg)]),
-  ))!;
-  await pumpApp(tester, services);
-  await tester.tap(find.text('themed.svg'));
-  await tester.pumpAndSettle();
-  await tester.scrollUntilVisible(
-    find.byKey(const Key('edit-svg')),
-    300,
-    scrollable: find.byType(Scrollable).first,
-  );
-  await tester.tap(find.byKey(const Key('edit-svg')));
-  await tester.pumpAndSettle();
-  return services;
-}
+Future<AppServices> _openInEditor(WidgetTester tester, {String svg = _themed}) =>
+    openSvgInEditor(tester, svg, name: 'themed.svg');
 
-Future<String> _save(WidgetTester tester, AppServices services) async {
-  await tester.tap(find.byKey(const Key('save')));
-  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-  await tester.pumpAndSettle();
-  expect(find.text('Alterações salvas'), findsOneWidget);
-  final doc = services.library.documents.firstWhere((d) => d.name == 'themed.svg');
-  return services.library.contentOf(doc);
-}
+Future<String> _save(WidgetTester tester, AppServices services) =>
+    saveEditor(tester, services, 'themed.svg');
 
 Finder _mark(ElementPath path) => find.byKey(ValueKey('theme-mark-$path'));
 
