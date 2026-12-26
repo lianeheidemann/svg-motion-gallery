@@ -163,8 +163,7 @@ class LibraryController extends ChangeNotifier {
     if (filter == _filter) return;
     _filter = filter;
     notifyListeners();
-    // "Light/Dark" needs the markup of every phone file to decide.
-    if (filter == GalleryFilter.adaptive) unawaited(loadAllDeviceContent());
+    _readForFilter();
   }
 
   void setQuery(String query) {
@@ -204,7 +203,7 @@ class LibraryController extends ChangeNotifier {
       }
       _scanning = true;
       notifyListeners();
-      await _catalog.rescan();
+      await _catalog.rescan(_lock);
       _byIdCache = null;
       await _moveLibraryToDevice();
     } catch (error, stack) {
@@ -213,6 +212,12 @@ class LibraryController extends ChangeNotifier {
       _scanning = false;
       notifyListeners();
     }
+    _readForFilter();
+  }
+
+  /// "Light/Dark" needs the markup of every phone file to decide.
+  void _readForFilter() {
+    if (_filter == GalleryFilter.adaptive) unawaited(loadAllDeviceContent());
   }
 
   /// Turns every library document into a real file. One that cannot be moved
@@ -251,11 +256,16 @@ class LibraryController extends ChangeNotifier {
 
   Future<void> _loadAllContent() async {
     try {
-      var count = 0;
-      for (final doc in _catalog.documents) {
-        if (_cache.has(doc.id)) continue;
-        await _ensureContent(doc, notify: false);
-        if (++count % 25 == 0) notifyListeners();
+      final tried = <String>{};
+      // The list may change on the way: go on until nothing new is left.
+      while (true) {
+        final next = _catalog.documents
+            .where((doc) => !_cache.has(doc.id) && !tried.contains(doc.id))
+            .firstOrNull;
+        if (next == null) break;
+        tried.add(next.id);
+        await _ensureContent(next, notify: false);
+        if (tried.length % 25 == 0) notifyListeners();
       }
     } finally {
       notifyListeners();
@@ -311,15 +321,16 @@ class LibraryController extends ChangeNotifier {
 
   Future<SvgDocument?> _duplicateToDevice(SvgDocument original, String content) async {
     if (_access != DeviceAccess.granted) return null;
-    final String? path;
-    try {
-      path = await _catalog.create(original.name, content);
-    } catch (error, stack) {
-      reportStorageError(error, stack);
-      return null;
-    }
-    if (path == null) return null;
-    final copy = _catalog.addCreated(path, content);
+    final copy = await _lock.run(() async {
+      try {
+        final path = await _catalog.create(original.name, content);
+        return path == null ? null : _catalog.addCreated(path, content);
+      } catch (error, stack) {
+        reportStorageError(error, stack);
+        return null;
+      }
+    });
+    if (copy == null) return null;
     notifyListeners();
     return copy;
   }
@@ -404,9 +415,10 @@ class LibraryController extends ChangeNotifier {
     return updated;
   }
 
-  /// Brings the bundled demos back, as files on the phone when access allows.
+  /// Brings back the bundled demos that are missing, as files on the phone
+  /// when access allows.
   Future<void> restoreDemos() async {
-    final added = await _repository.restoreDemos(_documents);
+    final added = await _repository.restoreDemos(_documents, skipExisting: true);
     for (final entry in added) {
       _cache[entry.document.id] = entry.content;
     }

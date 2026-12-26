@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:svg_motion_gallery/src/data/svg_document.dart';
@@ -16,6 +18,20 @@ const _adaptive =
     '@media (prefers-color-scheme: light){.a{fill:#fff}}</style><rect class="a"/></svg>';
 
 const _download = '/storage/emulated/0/Download';
+
+/// A phone whose scan answers with what it saw when it started, only when told.
+class _SlowPhone extends MemoryDeviceStorage {
+  _SlowPhone() : super(granted: true);
+
+  Completer<void>? gate;
+
+  @override
+  Future<List<DeviceSvgEntry>> scan() async {
+    final seen = await super.scan();
+    await gate?.future;
+    return seen;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -425,5 +441,59 @@ void main() {
     expect(ids, hasLength(5000));
     expect(SvgDocument.deviceId('/a.svg'), SvgDocument.deviceId('/a.svg'));
     expect(SvgDocument.deviceId('/a.svg'), matches(RegExp(r'^dev-[0-9a-f]{16}$')));
+  });
+
+  test('a new file with the old name of a renamed one is another document', () async {
+    final library = await open();
+    final renamed = (await library.rename(named(library, 'old.svg'), 'logo'))!;
+    phone.addFile('$_download/old.svg', _adaptive);
+    await library.refreshDevice();
+
+    final ids = library.documents.map((doc) => doc.id);
+    expect(ids.toSet(), hasLength(ids.length));
+    expect(await library.delete(named(library, 'old.svg')), isTrue);
+    expect(phone.contains('$_download/logo.svg'), isTrue);
+    expect(library.byId(renamed.id)?.name, 'logo.svg');
+  });
+
+  test('what changes during a scan is not undone by it', () async {
+    SharedPreferences.setMockInitialValues({});
+    final slow = _SlowPhone()
+      ..addFile('$_download/a.svg', _plain)
+      ..addFile('$_download/b.svg', _plain);
+    final library = LibraryController(SvgRepository(MemorySvgStorage()), device: slow);
+    await library.load();
+
+    final gate = slow.gate = Completer<void>();
+    final scan = library.refreshDevice();
+    await pumpEventQueue();
+    await library.rename(named(library, 'a.svg'), 'renamed');
+    await library.delete(named(library, 'b.svg'));
+    gate.complete();
+    slow.gate = null;
+    await scan;
+
+    final names = library.documents.map((doc) => doc.name);
+    expect(names, contains('renamed.svg'));
+    expect(names, isNot(contains('a.svg')));
+    expect(names, isNot(contains('b.svg')));
+  });
+
+  test('"Light/Dark" also looks at files that arrive after it is chosen', () async {
+    final library = await open();
+    library.setFilter(GalleryFilter.adaptive);
+    await library.loadAllDeviceContent();
+    phone.addFile('$_download/later.svg', _adaptive);
+    await library.refreshDevice();
+    await pumpEventQueue();
+    expect(library.visible.map((doc) => doc.name), contains('later.svg'));
+  });
+
+  test('restoring the samples without file access brings back only the missing ones', () async {
+    final library = await open(granted: false);
+    await library.delete(named(library, 'wave.svg'));
+    await library.restoreDemos();
+    await library.restoreDemos();
+    expect(library.documents.map((doc) => doc.name).toList()..sort(), bundledDemos()..sort());
   });
 }

@@ -12,15 +12,15 @@ bool isSafeSvgPath(String path) =>
 
 /// Recursively lists valid-looking SVGs under [roots], newest first.
 ///
-/// Skips hidden folders and files (names starting with `.`), the `Android/`
-/// tree of each root (other apps' private data, unreadable anyway) and
-/// symbolic links. Only the first bytes of each file are read, to confirm it
+/// Skips hidden folders and files (names starting with `.`), the private data
+/// of other apps in each root (unreadable anyway) and symbolic links.
+/// `Android/media` is not private: WhatsApp keeps received documents there. Only the first bytes of each file are read, to confirm it
 /// contains `<svg`; full validation happens when the file is opened.
 List<DeviceSvgEntry> scanRoots(List<String> roots, {int maxBytes = maxDeviceSvgBytes}) {
   final found = <DeviceSvgEntry>[];
   final seen = <String>{};
   for (final root in roots) {
-    final skipped = '$root/Android';
+    final private = {'$root/Android/data', '$root/Android/obb'};
     final pending = <Directory>[Directory(root)];
     while (pending.isNotEmpty && found.length < _maxScannedFiles) {
       final dir = pending.removeLast();
@@ -34,7 +34,7 @@ List<DeviceSvgEntry> scanRoots(List<String> roots, {int maxBytes = maxDeviceSvgB
         final name = entity.uri.pathSegments.lastWhere((s) => s.isNotEmpty, orElse: () => '');
         if (name.startsWith('.')) continue;
         if (entity is Directory) {
-          if (entity.path != skipped) pending.add(entity);
+          if (!private.contains(entity.path)) pending.add(entity);
         } else if (entity is File && name.toLowerCase().endsWith('.svg')) {
           if (!seen.add(entity.path)) continue;
           final entry = _entryFor(entity, name, maxBytes);

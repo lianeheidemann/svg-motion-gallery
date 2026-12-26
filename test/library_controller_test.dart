@@ -77,10 +77,10 @@ void main() {
     expect((await reopened.usage()).backups, 0);
   });
 
-  test('restores the demos next to existing files', () async {
+  test('restores the demos that are missing, next to existing files', () async {
     await library.rename(library.documents.first, 'mine.svg');
     await library.restoreDemos();
-    expect(library.documents, hasLength(bundledDemos().length * 2));
+    expect(library.documents, hasLength(bundledDemos().length + 1));
     expect(library.documents.where((d) => d.name == 'mine.svg'), hasLength(1));
   });
 }

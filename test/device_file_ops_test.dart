@@ -79,16 +79,22 @@ void main() {
       expect(entries.first.path, '${root.path}/Pictures/deep/new.SVG');
     });
 
-    test('skips hidden, Android/, non-svg, empty and not-svg-looking files', () {
+    test('skips hidden, private app data, non-svg, empty and not-svg-looking files', () {
       write('.hidden/a.svg', _svg);
       write('.trash.svg', _svg);
       write('Android/data/b.svg', _svg);
+      write('Android/obb/c.svg', _svg);
       write('notes.txt', _svg);
       write('empty.svg', '');
       write('page.svg', '<html><body/></html>');
       write('ok.svg', _svg);
 
       expect(scanRoots([root.path]).map((e) => e.name), ['ok.svg']);
+    });
+
+    test('finds what apps share in Android/media (WhatsApp keeps documents there)', () {
+      write('Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents/a.svg', _svg);
+      expect(scanRoots([root.path]).map((e) => e.name), ['a.svg']);
     });
 
     test('accepts an xml prolog before <svg> and ignores files above the size limit', () {

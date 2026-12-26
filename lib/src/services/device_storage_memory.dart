@@ -18,6 +18,12 @@ class MemoryDeviceStorage implements DeviceStorage {
   /// Paths whose deletion fails (read-only files, revoked permission...).
   final failDeletes = <String>{};
 
+  /// Paths that are listed but cannot be read.
+  final failReads = <String>{};
+
+  /// Runs before each [write] goes through, to act while a file is saved.
+  Future<void> Function()? onWrite;
+
   /// Simulates a full or read-only storage: [create] fails.
   bool failCreates = false;
 
@@ -61,10 +67,12 @@ class MemoryDeviceStorage implements DeviceStorage {
   }
 
   @override
-  Future<String?> read(String path) async => granted ? _files[path]?.content : null;
+  Future<String?> read(String path) async =>
+      granted && !failReads.contains(path) ? _files[path]?.content : null;
 
   @override
   Future<bool> write(String path, String content) async {
+    await onWrite?.call();
     if (!granted || !_files.containsKey(path)) return false;
     _files[path] = (content: content, modified: DateTime.now());
     return true;

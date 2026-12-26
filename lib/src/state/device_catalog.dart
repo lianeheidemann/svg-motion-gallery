@@ -6,6 +6,7 @@ import '../data/device_meta_store.dart';
 import '../data/svg_document.dart';
 import '../data/svg_storage.dart';
 import '../services/device_storage.dart';
+import 'async_lock.dart';
 import 'svg_content_cache.dart';
 
 /// The `.svg` files found on the phone, with what the app remembers about
@@ -23,6 +24,9 @@ class DeviceCatalog {
   var _documents = <SvgDocument>[];
   Map<String, DeviceFileMeta>? _meta;
   final _loading = <String>{};
+
+  /// How many times a file was changed through here.
+  var _changes = 0;
 
   /// Files that could not be read; retried after the next rescan.
   final _unreadable = <String>{};
@@ -54,10 +58,33 @@ class DeviceCatalog {
     _documents = [];
   }
 
-  /// Lists the phone's files again.
-  Future<void> rescan() async {
+  /// Lists the phone's files again. A scan takes a while, and what it saw is
+  /// old news if a file was changed meanwhile (every change holds [lock]): then
+  /// it is done again, the last time with changes waiting for it.
+  Future<void> rescan(AsyncLock lock) async {
     _meta ??= await _metaStore.load();
-    _apply(await _device.scan());
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final before = _changes;
+      final entries = await _device.scan();
+      final fresh = await lock.run(() async {
+        if (before != _changes) return false;
+        _apply(entries);
+        return true;
+      });
+      if (fresh) return;
+    }
+    await lock.run(() async => _apply(await _device.scan()));
+  }
+
+  /// An id for the file at [path] that no other listed file has: a renamed
+  /// file keeps the id of its old path, which another file may take later.
+  String _newId(String path, bool Function(String id) taken) {
+    final id = SvgDocument.deviceId(path);
+    var free = id;
+    for (var i = 2; taken(free); i++) {
+      free = '$id-$i';
+    }
+    return free;
   }
 
   void _apply(List<DeviceSvgEntry> entries) {
@@ -65,11 +92,11 @@ class DeviceCatalog {
     final previous = {for (final doc in _documents) doc.sourcePath!: doc};
     _unreadable.clear();
     final next = <SvgDocument>[];
-    final keep = <String>{};
+    final keep = {for (final entry in entries) ?previous[entry.path]?.id};
     for (final entry in entries) {
       if (_invalid[entry.path] == entry.modified) continue;
       final old = previous[entry.path];
-      final id = old?.id ?? SvgDocument.deviceId(entry.path);
+      final id = old?.id ?? _newId(entry.path, keep.contains);
       final unchanged =
           old != null && old.sizeBytes == entry.sizeBytes && old.modifiedAt == entry.modified;
       if (!unchanged) _cache.remove(id);
@@ -117,18 +144,16 @@ class DeviceCatalog {
   }
 
   /// Writes [content] to a new file in [copiesFolder]; null when it fails.
-  Future<String?> create(
-    String name,
-    String content, {
-    bool keepName = false,
-    DateTime? modified,
-  }) => _device.create(copiesFolder, name, content, keepName: keepName, modified: modified);
+  Future<String?> create(String name, String content, {bool keepName = false, DateTime? modified}) {
+    _changes++;
+    return _device.create(copiesFolder, name, content, keepName: keepName, modified: modified);
+  }
 
   /// Lists the file just made at [path], in front of the others.
   SvgDocument addCreated(String path, String content) {
     final now = DateTime.now();
     final document = SvgDocument(
-      id: SvgDocument.deviceId(path),
+      id: _newId(path, (id) => _documents.any((doc) => doc.id == id)),
       name: path.substring(path.lastIndexOf('/') + 1),
       sizeBytes: utf8.encode(content).length,
       createdAt: now,
@@ -156,6 +181,7 @@ class DeviceCatalog {
 
   /// Renames the real file; null when that fails (the name is taken).
   Future<String?> rename(SvgDocument document, String name) async {
+    _changes++;
     final oldPath = document.sourcePath!;
     final newPath = await _device.rename(oldPath, name);
     if (newPath == null) return null;
@@ -164,11 +190,14 @@ class DeviceCatalog {
     return newPath;
   }
 
-  Future<bool> write(SvgDocument document, String content) =>
-      _device.write(document.sourcePath!, content);
+  Future<bool> write(SvgDocument document, String content) {
+    _changes++;
+    return _device.write(document.sourcePath!, content);
+  }
 
   /// Permanently deletes the real file.
   Future<bool> delete(SvgDocument document) async {
+    _changes++;
     final path = document.sourcePath!;
     if (!await _device.delete(path)) return false;
     _drop(document.id);

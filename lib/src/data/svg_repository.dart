@@ -37,13 +37,18 @@ class SvgRepository {
   }
 
   /// Adds the bundled demos (again) in front of the [existing] documents and
-  /// returns only the added ones.
-  Future<List<LoadedSvg>> restoreDemos(List<SvgDocument> existing) async {
+  /// returns only the added ones. With [skipExisting], a demo that is still
+  /// among them, unchanged, is not added.
+  Future<List<LoadedSvg>> restoreDemos(
+    List<SvgDocument> existing, {
+    bool skipExisting = false,
+  }) async {
     final now = _clock();
     final added = <LoadedSvg>[];
     final names = await _demoNames();
     for (var i = 0; i < names.length; i++) {
       final content = await _bundle.loadString('assets/svgs/${names[i]}');
+      if (skipExisting && await _holds(existing, names[i], content)) continue;
       // Earlier demos get newer timestamps so they lead the gallery.
       final created = now.subtract(Duration(seconds: i));
       final document = SvgDocument(
@@ -58,6 +63,13 @@ class SvgRepository {
     }
     await writeIndex([...added.map((entry) => entry.document), ...existing]);
     return added;
+  }
+
+  Future<bool> _holds(List<SvgDocument> documents, String name, String content) async {
+    for (final document in documents.where((doc) => doc.name == name)) {
+      if (await _storage.readContent(document.id) == content) return true;
+    }
+    return false;
   }
 
   /// The `.svg` files bundled in `assets/svgs/`: the known demos first, then
