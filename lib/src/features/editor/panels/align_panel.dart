@@ -163,7 +163,8 @@ class _AlignPanelState extends State<AlignPanel> {
                 ),
               ],
             ),
-            if (_failed) Text(l10n.alignFailed, style: const TextStyle(color: Colors.redAccent)),
+            if (_failed)
+              Text(l10n.alignFailed, style: TextStyle(color: GalleryColors.of(context).danger)),
           ],
         ),
       ],

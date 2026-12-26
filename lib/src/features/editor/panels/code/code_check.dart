@@ -1,8 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:svg_core/svg_core.dart';
 
-import 'code_controller.dart';
-
 /// What is wrong with a text: an error (the SVG is broken) or hints (it works
 /// but a value looks wrong).
 class CodeCheck {
@@ -19,7 +17,7 @@ class CodeCheck {
   final List<SvgIssue> hints;
 
   /// Where to underline (sorted, not overlapping).
-  final List<CodeProblem> problems;
+  final List<TextRange> problems;
 
   /// The issue to talk about: the error, else the hint number [hint].
   SvgIssue? shown(int hint) => error ?? (hints.isEmpty ? null : hints[hint % hints.length]);
@@ -27,22 +25,17 @@ class CodeCheck {
   /// How many hints there are besides the one shown.
   int get more => error == null && hints.isNotEmpty ? hints.length - 1 : 0;
 
-  static List<CodeProblem> _underlines(String text, SvgIssue? error, List<SvgIssue> hints) {
-    final found = <CodeProblem>[];
+  static List<TextRange> _underlines(String text, SvgIssue? error, List<SvgIssue> hints) {
+    final found = <TextRange>[];
     for (final issue in [?error, ...hints]) {
       final range = svgIssueRange(text, issue);
       if (range == null || range.$2 <= range.$1) continue;
-      found.add(
-        CodeProblem(
-          TextRange(start: range.$1, end: range.$2.clamp(0, text.length)),
-          error: identical(issue, error),
-        ),
-      );
+      found.add(TextRange(start: range.$1, end: range.$2.clamp(0, text.length)));
     }
-    found.sort((a, b) => a.range.start.compareTo(b.range.start));
-    final clean = <CodeProblem>[];
+    found.sort((a, b) => a.start.compareTo(b.start));
+    final clean = <TextRange>[];
     for (final problem in found) {
-      if (clean.isEmpty || problem.range.start >= clean.last.range.end) clean.add(problem);
+      if (clean.isEmpty || problem.start >= clean.last.end) clean.add(problem);
     }
     return clean;
   }

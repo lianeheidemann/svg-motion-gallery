@@ -70,7 +70,7 @@ class ApplyCodeButton extends StatelessWidget {
             width: 10,
             height: 10,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFA000),
+              color: GalleryColors.of(context).sun,
               shape: BoxShape.circle,
               border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 1.5),
             ),

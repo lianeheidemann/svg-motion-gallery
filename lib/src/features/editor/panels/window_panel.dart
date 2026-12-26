@@ -222,7 +222,7 @@ class _WindowPanelState extends State<WindowPanel> {
               onChangeEnd: (_) => _endMargin(),
             ),
             if (_failed)
-              Text(l10n.windowFitFailed, style: const TextStyle(color: Colors.redAccent)),
+              Text(l10n.windowFitFailed, style: TextStyle(color: GalleryColors.of(context).danger)),
           ],
         ),
       ],

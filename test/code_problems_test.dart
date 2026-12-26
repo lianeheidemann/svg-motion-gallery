@@ -28,10 +28,8 @@ void main() {
     final controller = SvgCodeController(text: _source);
     addTearDown(controller.dispose);
     final bad = _source.indexOf('#12');
-    controller.problems = [
-      CodeProblem(TextRange(start: bad, end: bad + 3), error: false),
-      const CodeProblem(TextRange(start: 1, end: 4), error: true),
-    ]..sort((a, b) => a.range.start.compareTo(b.range.start));
+    controller.problems = [TextRange(start: bad, end: bad + 3), const TextRange(start: 1, end: 4)]
+      ..sort((a, b) => a.start.compareTo(b.start));
 
     final spans = await _spans(tester, controller);
     expect(spans.map((s) => s.text).join(), _source, reason: 'the text is unchanged');
@@ -49,7 +47,7 @@ void main() {
     controller
       ..matches = [TextRange(start: bad - 2, end: bad + 3)]
       ..current = 0
-      ..problems = [CodeProblem(TextRange(start: bad, end: bad + 3), error: false)];
+      ..problems = [TextRange(start: bad, end: bad + 3)];
 
     final spans = await _spans(tester, controller);
     expect(spans.map((s) => s.text).join(), _source);

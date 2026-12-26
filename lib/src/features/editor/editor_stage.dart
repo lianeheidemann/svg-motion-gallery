@@ -22,6 +22,10 @@ import 'stage_geometry.dart';
 /// eyedropper, drag to move, selection outline) and the line under it: what
 /// is selected, play/pause, clear selection, preview background and reset.
 class EditorStage extends StatelessWidget {
+  /// Room around the drawing. Everything laid over it (outlines, handles, the
+  /// eyedropper) needs the same.
+  static const _padding = EdgeInsets.all(AppSpacing.lg);
+
   const EditorStage({
     super.key,
     required this.editor,
@@ -66,7 +70,6 @@ class EditorStage extends StatelessWidget {
   /// shape under the finger (read from the document, so it is exact).
   Widget _eyedropperLayer(BuildContext context) {
     final l10n = context.l10n;
-    const padding = EdgeInsets.all(16);
     return LayoutBuilder(
       builder: (context, constraints) => Stack(
         children: [
@@ -75,7 +78,7 @@ class EditorStage extends StatelessWidget {
               key: const Key('eyedropper-layer'),
               behavior: HitTestBehavior.opaque,
               onTapUp: (d) {
-                final map = StageGeometry.of(editor.svg, constraints.biggest, padding);
+                final map = StageGeometry.of(editor.svg, constraints.biggest, _padding);
                 final hit = map.isUsable
                     ? SvgHitTest.at(
                         editor.svg,
@@ -177,7 +180,7 @@ class EditorStage extends StatelessWidget {
                             autoplay: false,
                             showGrid: true,
                             background: background,
-                            padding: const EdgeInsets.all(16),
+                            padding: _padding,
                             semanticLabel: l10n.compareBefore,
                           ),
                           after: SvgPreview(
@@ -186,7 +189,7 @@ class EditorStage extends StatelessWidget {
                             controller: playback,
                             showGrid: true,
                             background: background,
-                            padding: const EdgeInsets.all(16),
+                            padding: _padding,
                             semanticLabel: l10n.previewOf(documentName),
                           ),
                         )
@@ -196,12 +199,12 @@ class EditorStage extends StatelessWidget {
                           controller: playback,
                           showGrid: true,
                           background: background,
-                          padding: const EdgeInsets.all(16),
+                          padding: _padding,
                           semanticLabel: l10n.previewOf(documentName),
                         ),
                 ),
                 Positioned.fill(
-                  child: CanvasFrame(svg: editor.displaySvg, padding: const EdgeInsets.all(16)),
+                  child: CanvasFrame(svg: editor.displaySvg, padding: _padding),
                 ),
                 // The drag layer draws its own outline (with handles) for the
                 // selected shape. With several ticked, the other shapes get
@@ -212,7 +215,7 @@ class EditorStage extends StatelessWidget {
                   Positioned.fill(
                     child: SelectionHighlight(
                       controller: playback,
-                      padding: const EdgeInsets.all(16),
+                      padding: _padding,
                       skipSelected: selectedOutlinedByDrag || (multi && selectedIsOutlined),
                     ),
                   ),
@@ -221,7 +224,7 @@ class EditorStage extends StatelessWidget {
                     child: SelectionOutlines(
                       svg: editor.displaySvg,
                       shapes: outlines,
-                      padding: const EdgeInsets.all(16),
+                      padding: _padding,
                     ),
                   ),
                 if (tab == EditorTab.colors && editor.eyedropper)
@@ -230,7 +233,7 @@ class EditorStage extends StatelessWidget {
                   Positioned.fill(
                     child: StageDragLayer(
                       editor: editor,
-                      padding: const EdgeInsets.all(16),
+                      padding: _padding,
                       // Insert and Text work on what they added only; the other
                       // tabs move any shape that is dragged.
                       canTouch: isInsertTab

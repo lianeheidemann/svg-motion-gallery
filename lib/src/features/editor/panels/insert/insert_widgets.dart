@@ -80,14 +80,10 @@ class _EllipsePainter extends CustomPainter {
 }
 
 /// The ready-made colors at the start of each color row.
-const insertQuickColors = [
-  Color(0xFF1E7BFF),
-  Color(0xFFA04BFF),
-  Color(0xFFFF4D8D),
-  Color(0xFF16B9D8),
-  Color(0xFFFF8A1F),
-  Color(0xFF22C55E),
-  Color(0xFFFFFFFF),
+final insertQuickColors = [
+  for (final accent in AccentColor.values) accent.color,
+  const Color(0xFF22C55E),
+  Colors.white,
 ];
 
 /// A row of swatches plus the eyedropper and free picker, for one color of

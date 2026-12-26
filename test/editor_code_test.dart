@@ -107,9 +107,7 @@ void main() {
     expect(find.byKey(const Key('code-search-field')), findsNothing);
   });
 
-  testWidgets('code: a broken SVG shows a red message, a wrong value an amber hint', (
-    tester,
-  ) async {
+  testWidgets('code: a broken SVG shows a red message, a wrong value a hint', (tester) async {
     await openDemoInEditor(tester, 'sun-moon.svg');
     await tapTab(tester, 'Código');
 
