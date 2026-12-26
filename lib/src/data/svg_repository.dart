@@ -13,7 +13,7 @@ const demoAssets = ['butterfly.svg', 'sun-moon.svg', 'wave.svg'];
 /// A document together with its markup.
 typedef LoadedSvg = ({SvgDocument document, String content});
 
-/// Persistence rules of the library: ids, index, demos and backups.
+/// Persistence rules of the library: ids, index and demos.
 class SvgRepository {
   SvgRepository(this._storage, {AssetBundle? bundle, DateTime Function()? clock})
     : _bundle = bundle ?? rootBundle,
@@ -112,28 +112,13 @@ class SvgRepository {
     return document;
   }
 
-  /// Overwrites the markup, optionally keeping a backup of [previous].
-  Future<SvgDocument> save(
-    SvgDocument document,
-    String content, {
-    String? previous,
-    bool backup = false,
-  }) async {
-    if (backup && previous != null && previous != content) {
-      await _storage.writeBackup(document.id, previous);
-    }
+  /// Overwrites the markup.
+  Future<SvgDocument> save(SvgDocument document, String content) async {
     await _storage.writeContent(document.id, content);
     return document.copyWith(sizeBytes: utf8Length(content), modifiedAt: _clock());
   }
 
   Future<void> delete(SvgDocument document) => _storage.deleteContent(document.id);
-
-  /// Keeps a copy of [content] (a version about to be overwritten).
-  Future<void> writeBackup(String id, String content) => _storage.writeBackup(id, content);
-
-  Future<({int library, int backups})> usage() => _storage.usage();
-
-  Future<void> clearBackups() => _storage.clearBackups();
 
   DateTime now() => _clock();
 

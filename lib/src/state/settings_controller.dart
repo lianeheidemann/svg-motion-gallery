@@ -44,7 +44,6 @@ class SettingsController extends ChangeNotifier {
   void setLoop(bool enabled) => _update(_value.copyWith(loop: enabled));
   void setHighQualityPreviews(bool enabled) =>
       _update(_value.copyWith(highQualityPreviews: enabled));
-  void setAutoBackup(bool enabled) => _update(_value.copyWith(autoBackup: enabled));
   void setAutoFormatCode(bool enabled) => _update(_value.copyWith(autoFormatCode: enabled));
 
   /// Interface size (1 = design size). Kept within the allowed range and to

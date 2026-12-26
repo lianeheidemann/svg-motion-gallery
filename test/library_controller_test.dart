@@ -59,22 +59,16 @@ void main() {
     expect(storage.contents.containsKey(copy.id), isFalse);
   });
 
-  test('saves edits, keeps a backup and persists across restarts', () async {
+  test('saves edits and persists across restarts', () async {
     final leaf = library.documents.firstWhere((d) => d.name == 'sun-moon.svg');
-    final saved = await library.save(leaf, _valid, backup: true);
+    final saved = await library.save(leaf, _valid);
     expect(saved.sizeBytes, _valid.length);
-    expect(storage.backups, hasLength(1));
     expect(library.metadataOf(saved).themeSupport.isAdaptive, isFalse);
 
     final reopened = LibraryController(SvgRepository(storage));
     await reopened.load();
     expect(reopened.documents.map((d) => d.name), library.documents.map((d) => d.name));
     expect(reopened.contentOf(reopened.byId(leaf.id)!), _valid);
-
-    final usage = await reopened.usage();
-    expect(usage.backups, greaterThan(0));
-    await reopened.clearBackups();
-    expect((await reopened.usage()).backups, 0);
   });
 
   test('restores the demos that are missing, next to existing files', () async {

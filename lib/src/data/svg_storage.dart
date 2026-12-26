@@ -10,20 +10,12 @@ abstract interface class SvgStorage {
   Future<String?> readContent(String id);
   Future<void> writeContent(String id, String content);
   Future<void> deleteContent(String id);
-
-  /// Keeps a copy of [content] before it is overwritten.
-  Future<void> writeBackup(String id, String content);
-
-  /// Total bytes used by library files and by backups.
-  Future<({int library, int backups})> usage();
-  Future<void> clearBackups();
 }
 
 /// Volatile storage for tests and previews.
 class MemorySvgStorage implements SvgStorage {
   List<Object?>? index;
   final contents = <String, String>{};
-  final backups = <String, String>{};
 
   @override
   Future<List<Object?>?> readIndex() async => index;
@@ -39,20 +31,6 @@ class MemorySvgStorage implements SvgStorage {
 
   @override
   Future<void> deleteContent(String id) async => contents.remove(id);
-
-  @override
-  Future<void> writeBackup(String id, String content) async =>
-      backups['$id-${backups.length}'] = content;
-
-  @override
-  Future<({int library, int backups})> usage() async =>
-      (library: _bytes(contents.values), backups: _bytes(backups.values));
-
-  @override
-  Future<void> clearBackups() async => backups.clear();
-
-  static int _bytes(Iterable<String> values) =>
-      values.fold(0, (sum, value) => sum + utf8Length(value));
 }
 
 /// UTF-8 byte length of [text] without allocating the encoded bytes.

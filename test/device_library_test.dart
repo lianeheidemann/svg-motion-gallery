@@ -261,19 +261,15 @@ void main() {
     expect(library.documents.map((doc) => doc.name), contains('new.svg'));
   });
 
-  test('saving an edit overwrites the original and keeps a backup when asked', () async {
+  test('saving an edit overwrites the original', () async {
     final library = await open();
     final old = named(library, 'old.svg');
     await library.ensureContent(old);
 
-    final saved = await library.save(old, _adaptive, backup: true);
+    final saved = await library.save(old, _adaptive);
     expect(phone.contentAt(old.sourcePath!), _adaptive);
-    expect(storage.backups.values, [_plain]);
     expect(saved.sizeBytes, _adaptive.length);
     expect(library.contentOf(named(library, 'old.svg')), _adaptive);
-
-    await library.save(named(library, 'old.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
-    expect(storage.backups, hasLength(1), reason: 'no backup unless requested');
 
     phone.granted = false;
     expect(() => library.save(named(library, 'old.svg'), _plain), throwsStateError);

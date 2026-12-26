@@ -8,7 +8,7 @@ import 'svg_storage.dart';
 SvgStorage createPlatformStorage() => FileSvgStorage();
 
 /// Stores each SVG as `<id>.svg` plus `index.json` in the app support
-/// directory; backups go to `backups/<id>-<timestamp>.svg`.
+/// directory.
 class FileSvgStorage implements SvgStorage {
   FileSvgStorage({Future<Directory> Function()? directory})
     : _directory = directory ?? getApplicationSupportDirectory;
@@ -17,15 +17,14 @@ class FileSvgStorage implements SvgStorage {
   Directory? _root;
 
   Future<Directory> _library() async {
-    final root = _root ??= Directory('${(await _directory()).path}/library');
-    if (!root.existsSync()) await root.create(recursive: true);
-    return root;
-  }
-
-  Future<Directory> _backups() async {
-    final dir = Directory('${(await _library()).path}/backups');
-    if (!dir.existsSync()) await dir.create(recursive: true);
-    return dir;
+    final known = _root;
+    if (known != null) return known;
+    final root = Directory('${(await _directory()).path}/library');
+    await root.create(recursive: true);
+    // Older versions kept copies of every edited file here; nothing uses them.
+    final backups = Directory('${root.path}/backups');
+    if (backups.existsSync()) await backups.delete(recursive: true);
+    return _root = root;
   }
 
   Future<File> _file(String id) async => File('${(await _library()).path}/$id.svg');
@@ -60,29 +59,5 @@ class FileSvgStorage implements SvgStorage {
   Future<void> deleteContent(String id) async {
     final file = await _file(id);
     if (file.existsSync()) await file.delete();
-  }
-
-  @override
-  Future<void> writeBackup(String id, String content) async {
-    final dir = await _backups();
-    await File('${dir.path}/$id-${DateTime.now().millisecondsSinceEpoch}.svg')
-        .writeAsString(content);
-  }
-
-  @override
-  Future<({int library, int backups})> usage() async {
-    int sizeOf(Directory dir, {bool recursive = false}) => dir
-        .listSync(recursive: recursive)
-        .whereType<File>()
-        .fold(0, (sum, file) => sum + file.lengthSync());
-    final library = await _library();
-    final backups = await _backups();
-    return (library: sizeOf(library), backups: sizeOf(backups, recursive: true));
-  }
-
-  @override
-  Future<void> clearBackups() async {
-    final dir = await _backups();
-    if (dir.existsSync()) await dir.delete(recursive: true);
   }
 }

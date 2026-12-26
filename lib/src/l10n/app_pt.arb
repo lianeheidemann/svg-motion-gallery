@@ -550,26 +550,8 @@
   "uiScaleTitle": "Tamanho da interface",
   "uiScaleReset": "Restaurar padrão",
   "filesSection": "Arquivos e edição",
-  "backupTitle": "Salvar cópia automaticamente",
-  "backupSubtitle": "Mantém um backup da versão anterior ao salvar uma edição",
-  "storageSection": "Armazenamento",
-  "storageUsage": "Uso de armazenamento",
-  "storageBreakdown": "Arquivos: {library} · Cópias de segurança: {backups}",
-  "@storageBreakdown": {
-    "placeholders": {
-      "library": {
-        "type": "String"
-      },
-      "backups": {
-        "type": "String"
-      }
-    }
-  },
   "restoreDemos": "Restaurar exemplos",
   "demosRestored": "Exemplos adicionados à galeria",
-  "clearBackups": "Limpar cópias",
-  "clearBackupsTitle": "Limpar cópias de segurança?",
-  "clearBackupsMessage": "As versões anteriores salvas automaticamente serão apagadas.",
   "devicePromptTitle": "Mostrar seus SVGs",
   "devicePromptMessage": "Para exibir na galeria todos os arquivos .svg salvos no celular, permita o acesso aos arquivos na próxima tela.",
   "deviceAllow": "Permitir",

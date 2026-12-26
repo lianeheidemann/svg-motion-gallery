@@ -380,19 +380,13 @@ class LibraryController extends ChangeNotifier {
     return true;
   }
 
-  /// Saves edited markup (keeping a backup of the previous version when
-  /// [backup] is true) and returns the updated document. For a phone file
+  /// Saves edited markup and returns the updated document. For a phone file
   /// this overwrites the original; it throws if the file cannot be written.
-  Future<SvgDocument> save(SvgDocument document, String content, {bool backup = false}) =>
-      _lock.run(() => _save(document, content, backup: backup));
+  Future<SvgDocument> save(SvgDocument document, String content) =>
+      _lock.run(() => _save(byId(document.id) ?? document, content));
 
-  Future<SvgDocument> _save(SvgDocument document, String content, {required bool backup}) async {
-    final current = byId(document.id) ?? document;
+  Future<SvgDocument> _save(SvgDocument current, String content) async {
     if (current.isOnDevice) {
-      final previous = _cache[current.id];
-      if (backup && previous != null && previous != content) {
-        await _repository.writeBackup(current.id, previous);
-      }
       if (!await _catalog.write(current, content)) {
         throw StateError('Could not write ${current.name}');
       }
@@ -404,13 +398,8 @@ class LibraryController extends ChangeNotifier {
       await _replace(current, (_) => updated);
       return updated;
     }
-    final updated = await _repository.save(
-      current,
-      content,
-      previous: _cache[document.id],
-      backup: backup,
-    );
-    _cache[document.id] = content;
+    final updated = await _repository.save(current, content);
+    _cache[current.id] = content;
     await _replace(current, (_) => updated);
     return updated;
   }
@@ -428,10 +417,6 @@ class LibraryController extends ChangeNotifier {
     await _refresh;
     await refreshDevice();
   }
-
-  Future<({int library, int backups})> usage() => _repository.usage();
-
-  Future<void> clearBackups() => _repository.clearBackups();
 
   Future<SvgDocument?> _replace(
     SvgDocument document,

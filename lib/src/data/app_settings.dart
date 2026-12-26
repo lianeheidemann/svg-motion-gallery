@@ -23,7 +23,6 @@ class AppSettings {
     this.autoplay = true,
     this.loop = true,
     this.highQualityPreviews = true,
-    this.autoBackup = true,
     this.autoFormatCode = true,
     this.uiScale = defaultUiScale,
   });
@@ -51,7 +50,6 @@ class AppSettings {
   final bool highQualityPreviews;
 
   /// Keep a copy of the previous version when saving an edit.
-  final bool autoBackup;
 
   /// The code editor keeps the SVG source indented, one tag per line.
   final bool autoFormatCode;
@@ -67,7 +65,6 @@ class AppSettings {
     bool? autoplay,
     bool? loop,
     bool? highQualityPreviews,
-    bool? autoBackup,
     bool? autoFormatCode,
     double? uiScale,
   }) => AppSettings(
@@ -77,7 +74,6 @@ class AppSettings {
     autoplay: autoplay ?? this.autoplay,
     loop: loop ?? this.loop,
     highQualityPreviews: highQualityPreviews ?? this.highQualityPreviews,
-    autoBackup: autoBackup ?? this.autoBackup,
     autoFormatCode: autoFormatCode ?? this.autoFormatCode,
     uiScale: uiScale ?? this.uiScale,
   );
@@ -111,7 +107,6 @@ class SettingsStore {
         autoplay: pick('autoplay', defaults.autoplay),
         loop: pick('autoplay', defaults.autoplay) && pick('loop', defaults.loop),
         highQualityPreviews: pick('highQualityPreviews', defaults.highQualityPreviews),
-        autoBackup: pick('autoBackup', defaults.autoBackup),
         autoFormatCode: pick('autoFormatCode', defaults.autoFormatCode),
         uiScale: pick<int>('version', 1) < 2
             ? defaults.uiScale
@@ -135,7 +130,6 @@ class SettingsStore {
         prefs.setBool('${_prefix}autoplay', settings.autoplay),
         prefs.setBool('${_prefix}loop', settings.loop),
         prefs.setBool('${_prefix}highQualityPreviews', settings.highQualityPreviews),
-        prefs.setBool('${_prefix}autoBackup', settings.autoBackup),
         prefs.setBool('${_prefix}autoFormatCode', settings.autoFormatCode),
         prefs.setDouble('${_prefix}uiScale', settings.uiScale),
         prefs.setInt('${_prefix}version', _version),

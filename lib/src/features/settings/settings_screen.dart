@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../data/app_settings.dart';
 import '../../l10n/l10n.dart';
-import '../../widgets/dialogs.dart';
+import '../../state/library_controller.dart';
 import '../../widgets/notices.dart';
 
-/// Playback, appearance, file and storage preferences. The theme and the
+/// Playback, appearance and file preferences. The theme and the
 /// language are switched from the home screen, so they are not repeated here.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -17,20 +17,17 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late Future<({int library, int backups})> _usage;
-
   /// Percent shown while the size slider is being dragged. The interface is
   /// only resized on release: rescaling mid-drag would move the slider away
   /// from the finger.
   int? _uiScalePercent;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _usage = AppScope.of(context).library.usage();
+  Future<void> _restoreDemos(LibraryController library) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    await library.restoreDemos();
+    messenger.showNotice(l10n.demosRestored);
   }
-
-  void _refreshUsage() => setState(() => _usage = AppScope.of(context).library.usage());
 
   String _accentName(AppLocalizations l10n, AccentColor accent) => switch (accent) {
     AccentColor.blue => l10n.accentBlue,
@@ -138,96 +135,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: l10n.filesSection,
                   children: [
                     SettingSwitchTile(
-                      title: l10n.backupTitle,
-                      subtitle: l10n.backupSubtitle,
-                      value: value.autoBackup,
-                      onChanged: settings.setAutoBackup,
-                    ),
-                    SettingSwitchTile(
                       key: const Key('setting-auto-format'),
                       title: l10n.autoFormat,
                       subtitle: l10n.autoFormatSubtitle,
                       value: value.autoFormatCode,
                       onChanged: settings.setAutoFormatCode,
                     ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SectionCard(
-                  icon: Icons.storage_rounded,
-                  title: l10n.storageSection,
-                  children: [
-                    FutureBuilder(
-                      future: _usage,
-                      builder: (context, snapshot) {
-                        final usage = snapshot.data;
-                        if (usage == null) return const LinearProgressIndicator();
-                        final total = usage.library + usage.backups;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(child: Text(l10n.storageUsage)),
-                                Text(
-                                  l10n.bytes(total),
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: LinearProgressIndicator(
-                                minHeight: 8,
-                                value: total == 0 ? 0 : usage.library / total,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              l10n.storageBreakdown(
-                                l10n.bytes(usage.library),
-                                l10n.bytes(usage.backups),
-                              ),
-                              style: muted,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.end,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            await services.library.restoreDemos();
-                            _refreshUsage();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showNotice(l10n.demosRestored);
-                            }
-                          },
-                          icon: const Icon(Icons.auto_awesome_outlined),
-                          label: Text(l10n.restoreDemos),
-                        ),
-                        FilledButton.tonalIcon(
-                          onPressed: () async {
-                            final confirmed = await showConfirmDialog(
-                              context,
-                              title: l10n.clearBackupsTitle,
-                              message: l10n.clearBackupsMessage,
-                              confirm: l10n.clearBackups,
-                              destructive: true,
-                            );
-                            if (!confirmed) return;
-                            await services.library.clearBackups();
-                            _refreshUsage();
-                          },
-                          icon: const Icon(Icons.cleaning_services_outlined),
-                          label: Text(l10n.clearBackups),
-                        ),
-                      ],
+                    const Divider(height: 1),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const Key('restore-demos'),
+                        onPressed: () => _restoreDemos(services.library),
+                        icon: const Icon(Icons.auto_awesome_outlined),
+                        label: Text(l10n.restoreDemos),
+                      ),
                     ),
                   ],
                 ),
