@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo.png" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/logo-light.png" />
-    <img src="docs/logo-light.png" alt="SVG Motion Gallery logo" width="160" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/icon/icon-svg-gallery-v2-5.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/icon/icon-svg-gallery-v2-5.png" />
+    <img src="assets/icon/icon-svg-gallery-v2-5.png" alt="SVG Motion Gallery logo" width="160" />
   </picture>
 </p>
 
