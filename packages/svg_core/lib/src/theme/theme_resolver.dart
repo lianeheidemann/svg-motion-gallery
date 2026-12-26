@@ -8,7 +8,7 @@ import 'theme_support.dart';
 /// Rewrites an adaptive SVG so it renders as one fixed [SvgColorScheme].
 ///
 /// Resolving in Dart (instead of relying on the renderer honouring
-/// `prefers-color-scheme`) makes the result identical in the Android/iOS
+/// `prefers-color-scheme`) makes the result identical in the Android
 /// WebView, in the browser and in `flutter_svg`, and lets the app show both
 /// variants side by side.
 class SvgThemeResolver {

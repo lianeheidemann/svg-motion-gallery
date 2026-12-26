@@ -1,7 +1,7 @@
 {
   "@@locale": "pt",
   "appTitle": "SVG Gallery",
-  "gallerySubtitle": "Visualize e edite suas animações SVG",
+  "gallerySubtitle": "Visualize e edite",
   "resetAll": "Resetar alterações",
   "resetTitle": "Resetar alterações?",
   "resetMessage": "O arquivo volta ao estado de quando você abriu o editor. Você ainda pode desfazer depois.",
@@ -30,23 +30,6 @@
   "switchLanguage": "Traduzir para o inglês",
   "settingsTitle": "Configurações",
   "settingsSubtitle": "Personalize sua experiência",
-  "importSvg": "Importar SVG",
-  "importedCount": "{count, plural, =1{1 arquivo importado} other{{count} arquivos importados}}",
-  "@importedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "importRejected": "Arquivos SVG inválidos ignorados: {names}",
-  "@importRejected": {
-    "placeholders": {
-      "names": {
-        "type": "String"
-      }
-    }
-  },
   "filterAll": "Todos",
   "filterFavorites": "Favoritos",
   "filterRecent": "Recentes",
@@ -64,7 +47,7 @@
   "removeFavorite": "Remover dos favoritos",
   "moreActions": "Mais ações",
   "emptyLibraryTitle": "Nenhum SVG ainda",
-  "emptyLibraryMessage": "Importe um arquivo .svg ou restaure os exemplos nas configurações.",
+  "emptyLibraryMessage": "Coloque um arquivo .svg no celular ou restaure os exemplos nas configurações.",
   "emptyFavoritesTitle": "Nenhum favorito",
   "emptyFavoritesMessage": "Toque no coração de um SVG para encontrá-lo aqui.",
   "emptyRecentTitle": "Nada aberto recentemente",
@@ -120,8 +103,6 @@
   "pause": "Pausar",
   "restart": "Reiniciar",
   "fullscreen": "Tela cheia",
-  "slideshowStart": "Iniciar apresentação automática",
-  "slideshowStop": "Parar apresentação automática",
   "positionPercent": "Posição {value}%",
   "@positionPercent": {
     "placeholders": {
@@ -561,7 +542,6 @@
   "autoplayTitle": "Reprodução automática",
   "loopTitle": "Repetir animação",
   "hqTitle": "Pré-visualização em alta qualidade",
-  "slideshowInterval": "Intervalo da apresentação",
   "appearanceSection": "Aparência",
   "accentTitle": "Cor de destaque",
   "accentBlue": "Azul",
@@ -592,8 +572,6 @@
   "clearBackups": "Limpar cópias",
   "clearBackupsTitle": "Limpar cópias de segurança?",
   "clearBackupsMessage": "As versões anteriores salvas automaticamente serão apagadas.",
-  "filterDevice": "No celular",
-  "onPhoneBadge": "Arquivo do celular",
   "devicePromptTitle": "Mostrar seus SVGs",
   "devicePromptMessage": "Para exibir na galeria todos os arquivos .svg salvos no celular, permita o acesso aos arquivos na próxima tela.",
   "deviceAllow": "Permitir",
@@ -601,8 +579,7 @@
   "deviceBannerTitle": "Mostrar os SVGs do celular",
   "deviceBannerMessage": "Permita o acesso aos arquivos para listar todos os .svg automaticamente.",
   "deviceScanning": "Procurando SVGs no celular…",
-  "emptyDeviceTitle": "Nenhum SVG no celular",
-  "emptyDeviceMessage": "Puxe a lista para baixo para procurar de novo.",
+  "deviceSearchAgain": "Procurar de novo",
   "emptyDeviceDeniedMessage": "Permita o acesso aos arquivos para ver os SVGs do celular.",
   "deleteDeviceTitle": "Excluir do celular?",
   "deleteDeviceMessage": "\"{name}\" será apagado definitivamente do armazenamento do celular. Esta ação não pode ser desfeita.",

@@ -14,15 +14,6 @@ import 'package:svg_motion_gallery/src/state/library_controller.dart';
 import 'package:svg_motion_gallery/src/state/settings_controller.dart';
 import 'package:svg_view/svg_view.dart';
 
-class FakeImporter implements SvgImporter {
-  FakeImporter([this.files = const []]);
-
-  List<ImportedSvg> files;
-
-  @override
-  Future<List<ImportedSvg>> pick() async => files;
-}
-
 class FakeSharer implements SvgSharer {
   final shared = <String>[];
 
@@ -30,21 +21,29 @@ class FakeSharer implements SvgSharer {
   Future<void> share(String name, String content, {Rect? origin}) async => shared.add(name);
 }
 
-/// Services backed by memory storage, with the bundled demos loaded.
+/// Services backed by memory storage, with the bundled demos loaded and
+/// [files] in front of them.
 Future<AppServices> createTestServices({
   MemorySvgStorage? storage,
   DeviceStorage? device,
-  List<ImportedSvg> importFiles = const [],
+  List<({String name, String content})> files = const [],
   // Tests run at the design size; the interface scale has its own tests.
   AppSettings settings = const AppSettings(uiScale: 1),
 }) async {
   SharedPreferences.setMockInitialValues({});
-  final library = LibraryController(SvgRepository(storage ?? MemorySvgStorage()), device: device);
+  final repository = SvgRepository(storage ?? MemorySvgStorage());
+  if (files.isNotEmpty) {
+    final demos = await repository.loadAll();
+    await repository.writeIndex([
+      for (final file in files) await repository.create(file.name, file.content),
+      for (final demo in demos) demo.document,
+    ]);
+  }
+  final library = LibraryController(repository, device: device);
   await library.load();
   return AppServices(
     settings: SettingsController(const SettingsStore(), settings),
     library: library,
-    importer: FakeImporter(importFiles),
     sharer: FakeSharer(),
   );
 }

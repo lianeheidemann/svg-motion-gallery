@@ -17,7 +17,6 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late Future<({int library, int backups})> _usage;
-  int? _slideshowSeconds;
 
   /// Percent shown while the size slider is being dragged. The interface is
   /// only resized on release: rescaling mid-drag would move the slider away
@@ -83,20 +82,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: l10n.hqTitle,
                       value: value.highQualityPreviews,
                       onChanged: settings.setHighQualityPreviews,
-                    ),
-                    SliderField(
-                      label: l10n.slideshowInterval,
-                      labelWidth: 120,
-                      value: (_slideshowSeconds ?? value.slideshowSeconds).toDouble(),
-                      min: 2,
-                      max: 30,
-                      divisions: 28,
-                      unit: 's',
-                      onChanged: (v) => setState(() => _slideshowSeconds = v.round()),
-                      onChangeEnd: (v) {
-                        _slideshowSeconds = null;
-                        settings.setSlideshowSeconds(v.round());
-                      },
                     ),
                   ],
                 ),

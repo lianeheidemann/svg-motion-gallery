@@ -1,6 +1,6 @@
 /// Renders SVG documents with CSS/SMIL animation, light/dark variants and
-/// playback control: system WebView on Android/iOS, an iframe on the web and
-/// flutter_svg as a still fallback (tests, low-power previews).
+/// playback control: system WebView on Android and flutter_svg
+/// as a still fallback (tests, low-power previews).
 library;
 
 export 'src/host_html.dart' show buildHostHtml;

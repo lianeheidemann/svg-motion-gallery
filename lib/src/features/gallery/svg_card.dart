@@ -142,27 +142,14 @@ class _SvgCardState extends State<SvgCard> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          Row(
-                            children: [
-                              if (document.isOnDevice) ...[
-                                Tooltip(
-                                  message: l10n.onPhoneBadge,
-                                  child: Icon(Icons.smartphone_rounded, size: 13, color: muted),
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  [
-                                    l10n.bytes(document.sizeBytes),
-                                    if (folder != null && folder.isNotEmpty) folder,
-                                  ].join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                                ),
-                              ),
-                            ],
+                          Text(
+                            [
+                              l10n.bytes(document.sizeBytes),
+                              if (folder != null && folder.isNotEmpty) folder,
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(color: muted),
                           ),
                         ],
                       ),

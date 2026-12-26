@@ -9,10 +9,8 @@ import 'helpers.dart';
 const _valid =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>';
 
-Future<AppServices> _services(
-  WidgetTester tester, {
-  List<({String name, String content})> files = const [],
-}) async => (await tester.runAsync(() => createTestServices(importFiles: files)))!;
+Future<AppServices> _services(WidgetTester tester) async =>
+    (await tester.runAsync(createTestServices))!;
 
 /// Scrolls the viewer until the single "Edit SVG" button is built.
 Future<void> _scrollToEdit(WidgetTester tester) => tester.scrollUntilVisible(
@@ -39,7 +37,7 @@ void main() {
     await pumpApp(tester, services);
 
     expect(find.text('butterfly.svg'), findsOneWidget);
-    expect(find.text('Importar SVG'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing, reason: 'nothing to import');
     expect(_brightness(tester), Brightness.dark);
 
     expect(find.byTooltip('Mudar para o modo claro'), findsOneWidget);
@@ -52,9 +50,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('language-toggle')));
     await tester.pumpAndSettle();
-    expect(find.text('Import SVG'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
-    expect(find.text('View and edit your SVG animations'), findsOneWidget);
+    expect(find.text('View and edit'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('language-toggle')));
     await tester.pumpAndSettle();
@@ -93,20 +90,6 @@ void main() {
       findsOneWidget,
       reason: 'the text remains only on the filter chip',
     );
-  });
-
-  testWidgets('imports files and reports invalid ones', (tester) async {
-    final services = await _services(
-      tester,
-      files: [(name: 'new.svg', content: _valid), (name: 'bad.svg', content: '<svg>')],
-    );
-    await pumpApp(tester, services);
-
-    await tester.tap(find.text('Importar SVG'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1 arquivo importado'), findsOneWidget);
-    expect(find.textContaining('bad.svg'), findsOneWidget);
-    expect(services.library.documents.first.name, 'new.svg');
   });
 
   testWidgets('viewer offers light/dark variants only for adaptive SVGs', (tester) async {

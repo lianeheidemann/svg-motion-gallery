@@ -56,23 +56,18 @@ void main() {
     expect(phone.requestCount, 1);
     await library.refreshDevice();
     expect(library.deviceAccess, DeviceAccess.granted);
-    expect(library.documents.where((doc) => doc.isOnDevice), hasLength(3));
+    expect(library.documents.where((doc) => doc.isOnDevice), hasLength(3 + bundledDemos().length));
   });
 
-  test('lists library documents first, then phone files newest first', () async {
-    final library = await open();
-    final names = library.documents.map((doc) => doc.name).toList();
-    final demos = bundledDemos();
-    expect(names.take(demos.length), demos);
-    expect(names.skip(demos.length), ['new.svg', 'mid.svg', 'old.svg']);
-    final device = named(library, 'new.svg');
+  test('phone files are described by their real path', () async {
+    final device = named(await open(), 'new.svg');
     expect(device.isOnDevice, isTrue);
     expect(device.sourcePath, '$_download/new.svg');
     expect(device.folder, _download);
     expect(device.id, SvgDocument.deviceId('$_download/new.svg'));
   });
 
-  test('"All" shows phone files newer than the library first, the rest after it', () async {
+  test('"All" lists every file, demos included, newest first', () async {
     final library = await open();
     final demos = bundledDemos();
     final names = library.visible.map((doc) => doc.name).toList();
@@ -90,16 +85,12 @@ void main() {
     final after = library.visible.map((doc) => doc.name).toList();
     expect(after.first, 'fresh.svg');
     expect(after.skip(1).take(demos.length), demos);
-    expect(
-      library.documents.map((doc) => doc.name).first,
-      isNot('fresh.svg'),
-      reason: 'documents keeps the library first',
-    );
+    expect(after.skip(1 + demos.length), ['new.svg', 'mid.svg', 'old.svg']);
   });
 
   const copies = '/storage/emulated/0/SVG Gallery';
 
-  test('duplicating a library document makes a phone file in the app folder', () async {
+  test('duplicating a demo makes a phone file in the app folder', () async {
     final library = await open();
     final wave = named(library, 'wave.svg');
 
@@ -109,17 +100,9 @@ void main() {
     expect(phone.contentAt(copy.sourcePath!), library.contentOf(wave));
     expect(library.contentOf(copy), library.contentOf(wave));
 
-    // Under "On the phone", and first in "All" as the newest file; the original
-    // stays where it was and nothing entered the library index.
-    library.setFilter(GalleryFilter.device);
+    // First in "All" as the newest file; the original stays.
     expect(library.visible.first, copy);
-    library.setFilter(GalleryFilter.all);
-    expect(library.visible.first, copy);
-    expect(
-      library.documents.where((doc) => !doc.isOnDevice).map((doc) => doc.name),
-      contains('wave.svg'),
-    );
-    expect(storage.contents.keys, isNot(contains(copy.id)));
+    expect(phone.contains('$copies/wave.svg'), isTrue);
 
     // The next scan finds the same file: no duplicate entry.
     await library.refreshDevice();
@@ -161,17 +144,6 @@ void main() {
     expect(library.documents, hasLength(before));
   });
 
-  test('phone files never enter the library index', () async {
-    final library = await open();
-    await library.toggleFavorite(named(library, 'new.svg'));
-    await library.importFiles([(name: 'mine.svg', content: _plain)]);
-
-    final indexed = storage.index!.map((entry) => (entry! as Map)['name']).toList();
-    expect(indexed, isNot(contains('new.svg')));
-    expect(indexed, contains('mine.svg'));
-    expect(storage.contents.length, bundledDemos().length + 1);
-  });
-
   test('markup is read on demand and the adaptive filter loads what it needs', () async {
     final library = await open();
     final document = named(library, 'new.svg');
@@ -199,14 +171,6 @@ void main() {
     expect(library.documents.map((doc) => doc.name), isNot(contains('broken.svg')));
     await library.refreshDevice();
     expect(library.documents.map((doc) => doc.name), isNot(contains('broken.svg')));
-  });
-
-  test('the device filter and search only look at phone files', () async {
-    final library = await open()
-      ..setFilter(GalleryFilter.device);
-    expect(library.visible.map((doc) => doc.name), ['new.svg', 'mid.svg', 'old.svg']);
-    library.setQuery('OL');
-    expect(library.visible.map((doc) => doc.name), ['old.svg']);
   });
 
   test('favorites and recents of phone files survive a restart', () async {
@@ -274,7 +238,7 @@ void main() {
     final report = await library.deleteMany([wave, old, mid, stuck]);
     expect(report, (deleted: 3, failed: 1));
     expect(library.byId(wave.id), isNull);
-    expect(storage.contents.containsKey(wave.id), isFalse);
+    expect(phone.contains(wave.sourcePath!), isFalse);
     expect(phone.contains(old.sourcePath!), isFalse);
     expect(phone.contains(mid.sourcePath!), isFalse);
     expect(phone.contains(stuck.sourcePath!), isTrue);
@@ -325,6 +289,125 @@ void main() {
     expect(await library.rename(old, 'taken.svg'), isNull);
     expect(phone.contains(old.sourcePath!), isTrue);
     expect(named(library, 'old.svg').name, 'old.svg');
+  });
+
+  group('SVGs kept inside the app become real files', () {
+    Future<LibraryController> reopen() async {
+      final library = LibraryController(SvgRepository(storage), device: phone);
+      await library.load();
+      return library;
+    }
+
+    Iterable<String> moved() => phone.paths.where((path) => path.startsWith(copies));
+
+    test('once access is allowed, all of them, leaving nothing in the app', () async {
+      final library = await open(granted: false);
+      final before = {for (final doc in library.documents) doc.name: doc};
+      final markup = library.contentOf(before['wave.svg']!);
+      await library.toggleFavorite(before['wave.svg']!);
+      await library.markOpened(before['butterfly.svg']!);
+      await library.rename(before['sun-moon.svg']!, 'sky');
+      expect(moved(), isEmpty);
+
+      await library.requestDeviceAccess();
+      await library.refreshDevice();
+
+      expect(library.documents.every((doc) => doc.isOnDevice), isTrue);
+      expect(moved(), hasLength(bundledDemos().length));
+      expect(storage.contents, isEmpty);
+      expect(storage.index, isEmpty);
+
+      final wave = named(library, 'wave.svg');
+      expect(wave.id, before['wave.svg']!.id, reason: 'open screens keep working');
+      expect(wave.sourcePath, '$copies/wave.svg');
+      expect(wave.modifiedAt, before['wave.svg']!.modifiedAt);
+      expect(phone.contentAt(wave.sourcePath!), markup);
+      expect(phone.contains('$copies/sky.svg'), isTrue, reason: 'renamed before the move');
+
+      // Favorite and recent are remembered, and the demos do not come back.
+      final reopened = await reopen();
+      expect(named(reopened, 'wave.svg').isFavorite, isTrue);
+      expect(named(reopened, 'butterfly.svg').lastOpenedAt, isNotNull);
+      expect(moved(), hasLength(bundledDemos().length));
+      expect(reopened.documents, hasLength(bundledDemos().length + 3));
+    });
+
+    test('renaming a demo renames the file on the phone', () async {
+      final library = await open();
+      final renamed = await library.rename(named(library, 'wave.svg'), 'ocean');
+      expect(renamed!.sourcePath, '$copies/ocean.svg');
+      expect(phone.contains('$copies/ocean.svg'), isTrue);
+      expect(phone.contains('$copies/wave.svg'), isFalse);
+    });
+
+    test('a document taken before the move still renames the real file', () async {
+      final library = await open(granted: false);
+      final stale = named(library, 'wave.svg');
+      await library.requestDeviceAccess();
+      await library.refreshDevice();
+      await library.rename(stale, 'ocean');
+      expect(phone.contains('$copies/ocean.svg'), isTrue);
+      expect(phone.contains('$copies/wave.svg'), isFalse);
+    });
+
+    test('an edit saved during the move ends up in the file', () async {
+      final library = await open(granted: false);
+      final wave = named(library, 'wave.svg');
+      phone.granted = true;
+      final refresh = library.refreshDevice();
+      final save = library.save(wave, _plain);
+      await Future.wait<void>([refresh, save]);
+      expect(phone.contentAt('$copies/wave.svg'), _plain);
+      expect(library.contentOf(named(library, 'wave.svg')), _plain);
+    });
+
+    test('identical files are reused, also when the samples are restored', () async {
+      final library = await open();
+      await library.restoreDemos();
+      expect(moved(), hasLength(bundledDemos().length));
+
+      // Reinstalled: the app starts empty but the files are still there.
+      storage = MemorySvgStorage();
+      final reinstalled = await reopen();
+      expect(moved(), hasLength(bundledDemos().length));
+      expect(storage.contents, isEmpty);
+      expect(reinstalled.documents, hasLength(bundledDemos().length + 3));
+    });
+
+    test('a different file with the same name is never overwritten', () async {
+      final library = await open(granted: false);
+      phone
+        ..addFile('$copies/wave.svg', _plain)
+        ..granted = true;
+      await library.refreshDevice();
+      expect(phone.contentAt('$copies/wave.svg'), _plain);
+      expect(phone.contains('$copies/wave-2.svg'), isTrue);
+    });
+
+    test('what cannot be written stays in the app until the next try', () async {
+      final library = await open(granted: false);
+      phone
+        ..granted = true
+        ..failCreates = true;
+      await library.refreshDevice();
+      expect(library.documents.where((doc) => !doc.isOnDevice), hasLength(bundledDemos().length));
+      expect(storage.contents, hasLength(bundledDemos().length));
+
+      phone.failCreates = false;
+      await library.refreshDevice();
+      expect(library.documents.every((doc) => doc.isOnDevice), isTrue);
+    });
+
+    test('files the scan would skip stay in the app', () async {
+      final library = await open(granted: false);
+      final wave = named(library, 'wave.svg');
+      await library.save(wave, '<!--${' ' * 2000}-->$_plain');
+      phone.granted = true;
+      await library.refreshDevice();
+      expect(library.byId(wave.id)!.isOnDevice, isFalse);
+      expect(storage.contents.keys, [wave.id]);
+      expect(moved(), hasLength(bundledDemos().length - 1));
+    });
   });
 
   test('the access prompt is offered only once', () async {

@@ -25,7 +25,6 @@ class AppSettings {
     this.highQualityPreviews = true,
     this.autoBackup = true,
     this.autoFormatCode = true,
-    this.slideshowSeconds = 5,
     this.uiScale = defaultUiScale,
   });
 
@@ -57,9 +56,6 @@ class AppSettings {
   /// The code editor keeps the SVG source indented, one tag per line.
   final bool autoFormatCode;
 
-  /// Interval of the viewer's automatic slideshow.
-  final int slideshowSeconds;
-
   /// Size of text, buttons, cards and dialogs, between [minUiScale] and
   /// [maxUiScale]. Adjusted by a slider in the settings.
   final double uiScale;
@@ -73,7 +69,6 @@ class AppSettings {
     bool? highQualityPreviews,
     bool? autoBackup,
     bool? autoFormatCode,
-    int? slideshowSeconds,
     double? uiScale,
   }) => AppSettings(
     darkMode: darkMode ?? this.darkMode,
@@ -84,7 +79,6 @@ class AppSettings {
     highQualityPreviews: highQualityPreviews ?? this.highQualityPreviews,
     autoBackup: autoBackup ?? this.autoBackup,
     autoFormatCode: autoFormatCode ?? this.autoFormatCode,
-    slideshowSeconds: slideshowSeconds ?? this.slideshowSeconds,
     uiScale: uiScale ?? this.uiScale,
   );
 }
@@ -119,7 +113,6 @@ class SettingsStore {
         highQualityPreviews: pick('highQualityPreviews', defaults.highQualityPreviews),
         autoBackup: pick('autoBackup', defaults.autoBackup),
         autoFormatCode: pick('autoFormatCode', defaults.autoFormatCode),
-        slideshowSeconds: pick('slideshowSeconds', defaults.slideshowSeconds),
         uiScale: pick<int>('version', 1) < 2
             ? defaults.uiScale
             : pick(
@@ -144,7 +137,6 @@ class SettingsStore {
         prefs.setBool('${_prefix}highQualityPreviews', settings.highQualityPreviews),
         prefs.setBool('${_prefix}autoBackup', settings.autoBackup),
         prefs.setBool('${_prefix}autoFormatCode', settings.autoFormatCode),
-        prefs.setInt('${_prefix}slideshowSeconds', settings.slideshowSeconds),
         prefs.setDouble('${_prefix}uiScale', settings.uiScale),
         prefs.setInt('${_prefix}version', _version),
       ]);

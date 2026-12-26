@@ -22,16 +22,12 @@ const _sun = ElementPath([2]);
 const _sunCircle = ElementPath([2, 0]);
 const _dot = ElementPath([3]);
 
-/// Imports `themed.svg` and opens it in the editor (the test app is dark).
+/// Adds `themed.svg` and opens it in the editor (the test app is dark).
 Future<AppServices> _openInEditor(WidgetTester tester, {String svg = _themed}) async {
   final services = (await tester.runAsync(
-    () => createTestServices(importFiles: [(name: 'themed.svg', content: svg)]),
+    () => createTestServices(files: [(name: 'themed.svg', content: svg)]),
   ))!;
   await pumpApp(tester, services);
-  await tester.tap(find.text('Importar SVG'));
-  await tester.pumpAndSettle();
-  await tester.pump(const Duration(seconds: 6)); // let the snack bar go
-  await tester.pumpAndSettle();
   await tester.tap(find.text('themed.svg'));
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(

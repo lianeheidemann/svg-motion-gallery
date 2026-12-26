@@ -63,7 +63,13 @@ class AndroidDeviceStorage implements DeviceStorage {
   }
 
   @override
-  Future<String?> create(String folder, String name, String content) async {
+  Future<String?> create(
+    String folder,
+    String name,
+    String content, {
+    bool keepName = false,
+    DateTime? modified,
+  }) async {
     final List<String> roots;
     try {
       roots = await _channel.invokeListMethod<String>('roots') ?? const [];
@@ -73,7 +79,9 @@ class AndroidDeviceStorage implements DeviceStorage {
     if (roots.isEmpty) return null;
     // The first root is the phone's main storage.
     final main = roots.first;
-    final created = await Isolate.run(() => createSvgFile(main, folder, name, content));
+    final created = await Isolate.run(
+      () => createSvgFile(main, folder, name, content, keepName: keepName, modified: modified),
+    );
     if (created != null) unawaited(_notifyChanged(created));
     return created;
   }

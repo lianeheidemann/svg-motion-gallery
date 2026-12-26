@@ -34,7 +34,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
   late final _ids = List.of(widget.documentIds);
   SvgPlaybackController? _playback;
   var _variant = VariantMode.auto;
-  Timer? _slideshow;
 
   @override
   void didChangeDependencies() {
@@ -47,7 +46,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   @override
   void dispose() {
-    _slideshow?.cancel();
     _pages.dispose();
     _playback?.dispose();
     super.dispose();
@@ -80,21 +78,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
       duration: const Duration(milliseconds: 350),
       curve: Curves.easeOut,
     );
-  }
-
-  void _toggleSlideshow() {
-    if (_slideshow != null) {
-      _slideshow!.cancel();
-      setState(() => _slideshow = null);
-      return;
-    }
-    final seconds = AppScope.of(context).settings.value.slideshowSeconds;
-    setState(() {
-      _slideshow = Timer.periodic(Duration(seconds: seconds), (_) {
-        final count = _documents().length;
-        if (count > 1) _goTo(_index + 1, count);
-      });
-    });
   }
 
   SvgColorScheme? get _forcedScheme => switch (_variant) {
@@ -168,9 +151,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
               ),
               SvgActionsMenu(
                 document: document,
-                actions: document.isOnDevice
-                    ? const [SvgAction.rename, SvgAction.delete]
-                    : const [SvgAction.rename, SvgAction.duplicate, SvgAction.delete],
+                actions: const [SvgAction.rename, SvgAction.duplicate, SvgAction.delete],
                 onDuplicated: (copy) => setState(() => _ids.insert(index + 1, copy.id)),
                 onDeleted: () {
                   if (_documents().isEmpty) Navigator.of(context).pop();
@@ -251,8 +232,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 PlaybackBar(
                   controller: _playback!,
                   animated: metadata.isAnimated && live,
-                  slideshowOn: _slideshow != null,
-                  onToggleSlideshow: _toggleSlideshow,
                   onFullscreen: () => _openFullscreen(svg),
                 ),
                 if (adaptive) ...[
