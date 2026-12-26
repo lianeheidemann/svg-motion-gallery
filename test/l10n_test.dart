@@ -27,6 +27,18 @@ void main() {
     }
   });
 
+  test('every message is used by the app', () {
+    // l10n.dart extends the messages, so there they have no prefix.
+    final code = StringBuffer();
+    for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart') || file.path.contains('/gen/')) continue;
+      final text = file.readAsStringSync();
+      code.writeln(file.path.endsWith('/l10n.dart') ? text.replaceAll(RegExp(r'\b'), '.') : text);
+    }
+    final used = RegExp(r'\.\s*(\w+)').allMatches('$code').map((m) => m.group(1)).toSet();
+    expect(messages(pt).where((key) => !used.contains(key)), isEmpty);
+  });
+
   test('placeholders are declared in the template', () {
     for (final key in messages(pt)) {
       final names = _placeholders(pt[key]! as String)..removeAll({'count'});

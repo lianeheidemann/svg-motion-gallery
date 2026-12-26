@@ -382,8 +382,6 @@
   "resetTransform": "Redefinir",
   "width": "Largura",
   "height": "Altura",
-  "lockAspect": "Manter proporção",
-  "unlockAspect": "Liberar proporção",
   "presetPalette": "Paleta de cores",
   "customColor": "Cor personalizada",
   "paletteEmpty": "Nenhuma cor sólida encontrada.",

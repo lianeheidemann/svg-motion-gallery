@@ -313,6 +313,21 @@ void main() {
     });
   });
 
+  group('ElementPaint', () {
+    test('has an outline only when one is set and drawn', () {
+      expect(const ElementPaint().hasStroke, isFalse);
+      expect(const ElementPaint(stroke: 'none').hasStroke, isFalse);
+      expect(const ElementPaint(stroke: 'url(#a)').hasStroke, isTrue);
+    });
+
+    test('is filled unless the fill is turned off', () {
+      expect(const ElementPaint().hasFill, isTrue, reason: 'black by default');
+      expect(const ElementPaint(fill: '#FF0000').hasFill, isTrue);
+      expect(const ElementPaint(fill: 'none').hasFill, isFalse);
+      expect(const ElementPaint(fill: 'transparent').hasFill, isFalse);
+    });
+  });
+
   group('SvgPaintEdit', () {
     test('reads and writes fill, stroke and stroke width', () {
       const circle = ElementPath([2, 0]);

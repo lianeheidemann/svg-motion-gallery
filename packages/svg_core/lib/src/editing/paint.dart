@@ -18,6 +18,13 @@ class ElementPaint {
   /// `#RRGGBB` when [fill] is a plain color.
   String? get fillColor => fill == null ? null : SvgColorValue.normalize(fill!);
   String? get strokeColor => stroke == null ? null : SvgColorValue.normalize(stroke!);
+
+  /// Whether an outline is set and drawn.
+  bool get hasStroke => stroke != null && stroke != 'none';
+
+  /// Whether the inside is painted. A shape that sets no fill counts, since
+  /// SVG paints it black.
+  bool get hasFill => fill != 'none' && fill != 'transparent';
 }
 
 /// Fill/stroke edits on a single element. Editor wrappers are skipped so the

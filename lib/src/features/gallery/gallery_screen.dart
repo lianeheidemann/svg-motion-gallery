@@ -8,7 +8,8 @@ import '../../l10n/l10n.dart';
 import '../../services/device_storage.dart';
 import '../../state/library_controller.dart';
 import '../../widgets/app_bar_toggles.dart';
-import '../../widgets/svg_actions_menu.dart';
+import '../../widgets/dialogs.dart';
+import '../../widgets/notices.dart';
 import '../settings/settings_screen.dart';
 import '../viewer/viewer_screen.dart';
 import 'access_banner.dart';
@@ -88,24 +89,14 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
     await library.markDevicePrompted();
     if (!mounted) return;
     final l10n = context.l10n;
-    final allow = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(Icons.sd_storage_outlined, color: Theme.of(context).colorScheme.primary),
-        title: Text(l10n.devicePromptTitle),
-        content: Text(l10n.devicePromptMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.deviceNotNow),
-          ),
-          FilledButton(
-            key: const Key('device-allow'),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.deviceAllow),
-          ),
-        ],
-      ),
+    final allow = await showChoiceDialog(
+      context,
+      icon: Icons.sd_storage_outlined,
+      title: l10n.devicePromptTitle,
+      message: l10n.devicePromptMessage,
+      confirm: l10n.deviceAllow,
+      confirmKey: const Key('device-allow'),
+      decline: l10n.deviceNotNow,
     );
     if (allow == true) await library.requestDeviceAccess();
   }
@@ -163,14 +154,10 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
     final report = await library.deleteMany(documents);
     if (!mounted) return;
     setState(_selected.clear);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          report.failed == 0
-              ? l10n.deletedCount(report.deleted)
-              : l10n.deletePartial(report.deleted, report.failed),
-        ),
-      ),
+    messenger.showNotice(
+      report.failed == 0
+          ? l10n.deletedCount(report.deleted)
+          : l10n.deletePartial(report.deleted, report.failed),
     );
   }
 

@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:svg_motion_gallery/src/features/editor/color_adjust.dart';
+import 'package:svg_motion_gallery/src/color/color_adjust.dart';
 
 void main() {
   const blue = Color(0xFF3B82F6);

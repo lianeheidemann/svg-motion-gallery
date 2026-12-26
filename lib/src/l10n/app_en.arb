@@ -203,8 +203,6 @@
   "resetTransform": "Reset",
   "width": "Width",
   "height": "Height",
-  "lockAspect": "Keep aspect ratio",
-  "unlockAspect": "Unlock aspect ratio",
   "presetPalette": "Color palette",
   "customColor": "Custom color",
   "paletteEmpty": "No solid colors found.",

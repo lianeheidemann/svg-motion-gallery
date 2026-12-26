@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:svg_core/svg_core.dart';
 
-import '../features/editor/color_adjust.dart';
+import '../color/color_adjust.dart';
 import 'gen/app_localizations.dart';
 
 export 'gen/app_localizations.dart';

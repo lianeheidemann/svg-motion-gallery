@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:svg_core/svg_core.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../widgets/svg_actions_menu.dart';
+import '../../../widgets/dialogs.dart';
 import '../editor_controller.dart';
 import 'layers/layer_actions.dart';
 import 'layers/layer_theme_sheet.dart';

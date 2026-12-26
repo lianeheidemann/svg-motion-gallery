@@ -5,10 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:svg_core/svg_core.dart';
 
+import '../../../color/color_adjust.dart';
+import '../../../color/color_presets.dart';
+import '../../../color/color_shuffle.dart';
 import '../../../l10n/l10n.dart';
-import '../color_adjust.dart';
-import '../color_presets.dart';
-import '../color_shuffle.dart';
 import '../editor_controller.dart';
 import 'colors/color_adjuster.dart';
 import 'colors/gradient_paint.dart';

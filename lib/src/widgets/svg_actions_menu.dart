@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../app_scope.dart';
 import '../data/svg_document.dart';
 import '../l10n/l10n.dart';
+import 'dialogs.dart';
+import 'notices.dart';
 
 /// File actions offered from the gallery card and the viewer.
 enum SvgAction { rename, duplicate, share, delete }
@@ -83,15 +85,15 @@ Future<void> runSvgAction(
       );
       if (name != null && name.trim().isNotEmpty) {
         final renamed = await library.rename(document, name);
-        if (renamed == null) messenger.showSnackBar(SnackBar(content: Text(l10n.renameFailed)));
+        if (renamed == null) messenger.showNotice(l10n.renameFailed);
       }
     case SvgAction.duplicate:
       final copy = await library.duplicate(document);
       if (copy == null) {
-        messenger.showSnackBar(SnackBar(content: Text(l10n.duplicateFailed(document.name))));
+        messenger.showNotice(l10n.duplicateFailed(document.name));
         return;
       }
-      messenger.showSnackBar(SnackBar(content: Text(l10n.duplicated(copy.name))));
+      messenger.showNotice(l10n.duplicated(copy.name));
       onDuplicated?.call(copy);
     case SvgAction.share:
       final box = context.findRenderObject() as RenderBox?;
@@ -99,7 +101,7 @@ Future<void> runSvgAction(
       try {
         await services.sharer.share(document.name, library.contentOf(document), origin: origin);
       } catch (_) {
-        messenger.showSnackBar(SnackBar(content: Text(l10n.shareFailed)));
+        messenger.showNotice(l10n.shareFailed);
       }
     case SvgAction.delete:
       final onDevice = document.isOnDevice;
@@ -114,98 +116,10 @@ Future<void> runSvgAction(
       );
       if (confirmed) {
         final deleted = await library.delete(document);
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(deleted ? l10n.deleted(document.name) : l10n.deleteFailed(document.name)),
-          ),
+        messenger.showNotice(
+          deleted ? l10n.deleted(document.name) : l10n.deleteFailed(document.name),
         );
         if (deleted) onDeleted?.call();
       }
   }
-}
-
-/// Asks a yes/no question. Returns true when confirmed.
-Future<bool> showConfirmDialog(
-  BuildContext context, {
-  required String title,
-  required String message,
-  required String confirm,
-  bool destructive = false,
-}) async {
-  final l10n = context.l10n;
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
-        FilledButton(
-          style: destructive
-              ? FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error)
-              : null,
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(confirm),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
-}
-
-/// Single text field dialog. Returns null when cancelled.
-Future<String?> showTextInputDialog(
-  BuildContext context, {
-  required String title,
-  required String label,
-  required String initial,
-  required String confirm,
-}) => showDialog<String>(
-  context: context,
-  builder: (_) => _TextInputDialog(title: title, label: label, initial: initial, confirm: confirm),
-);
-
-class _TextInputDialog extends StatefulWidget {
-  const _TextInputDialog({
-    required this.title,
-    required this.label,
-    required this.initial,
-    required this.confirm,
-  });
-
-  final String title;
-  final String label;
-  final String initial;
-  final String confirm;
-
-  @override
-  State<_TextInputDialog> createState() => _TextInputDialogState();
-}
-
-class _TextInputDialogState extends State<_TextInputDialog> {
-  late final _controller = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      controller: _controller,
-      autofocus: true,
-      decoration: InputDecoration(labelText: widget.label),
-      onSubmitted: (value) => Navigator.pop(context, value),
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.cancel)),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, _controller.text),
-        child: Text(widget.confirm),
-      ),
-    ],
-  );
 }

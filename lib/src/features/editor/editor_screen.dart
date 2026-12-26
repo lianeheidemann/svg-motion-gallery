@@ -8,7 +8,8 @@ import '../../app_scope.dart';
 import '../../data/svg_document.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/app_bar_toggles.dart';
-import '../../widgets/svg_actions_menu.dart';
+import '../../widgets/dialogs.dart';
+import '../../widgets/notices.dart';
 import '../../widgets/svg_preview.dart';
 import 'editor_controller.dart';
 import 'editor_stage.dart';
@@ -91,12 +92,10 @@ class _EditorScreenState extends State<EditorScreen> {
       );
       editor.markSaved();
       _justSaved = true;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.saved)));
+      messenger.showNotice(l10n.saved, replace: true);
       return true;
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.saveFailed)));
+      messenger.showNotice(l10n.saveFailed);
       return false;
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -121,16 +120,12 @@ class _EditorScreenState extends State<EditorScreen> {
     final editor = _editor!;
     editor.flushCode?.call();
     if (editor.validation.isValid && editor.canSave) {
-      final choice = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(l10n.unsavedTitle),
-          content: Text(l10n.unsavedMessage),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.discard)),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.save)),
-          ],
-        ),
+      final choice = await showChoiceDialog(
+        context,
+        title: l10n.unsavedTitle,
+        message: l10n.unsavedMessage,
+        confirm: l10n.save,
+        decline: l10n.discard,
       );
       if (choice == null) return;
       if (choice && !await _save()) return;
@@ -299,8 +294,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final error = editor.codeError ?? editor.validation.issue;
     if (error == null) return;
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l10n.saveBlockedError(l10n.issueMessage(error)))));
+        .showNotice(l10n.saveBlockedError(l10n.issueMessage(error)), replace: true);
   }
 
   /// Switches tab. Colors compares two previews, so both sit still at the

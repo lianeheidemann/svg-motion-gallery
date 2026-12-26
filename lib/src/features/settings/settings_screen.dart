@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../data/app_settings.dart';
 import '../../l10n/l10n.dart';
-import '../../widgets/svg_actions_menu.dart';
+import '../../widgets/dialogs.dart';
+import '../../widgets/notices.dart';
 
 /// Playback, appearance, file and storage preferences. The theme and the
 /// language are switched from the home screen, so they are not repeated here.
@@ -204,8 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             await services.library.restoreDemos();
                             _refreshUsage();
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(SnackBar(content: Text(l10n.demosRestored)));
+                              ScaffoldMessenger.of(context).showNotice(l10n.demosRestored);
                             }
                           },
                           icon: const Icon(Icons.auto_awesome_outlined),

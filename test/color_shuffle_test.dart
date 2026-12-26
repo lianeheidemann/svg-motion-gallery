@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:svg_motion_gallery/src/features/editor/color_shuffle.dart';
+import 'package:svg_motion_gallery/src/color/color_shuffle.dart';
 
 Color _hsl(double h, double s, double l) => HSLColor.fromAHSL(1, h, s, l).toColor();
 

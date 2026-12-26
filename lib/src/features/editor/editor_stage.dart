@@ -6,6 +6,7 @@ import 'package:svg_core/svg_core.dart';
 import 'package:svg_view/svg_view.dart';
 
 import '../../l10n/l10n.dart';
+import '../../widgets/notices.dart';
 import '../../widgets/svg_preview.dart';
 import 'before_after.dart';
 import 'editor_controller.dart';
@@ -92,9 +93,7 @@ class EditorStage extends StatelessWidget {
                     ? SvgPaintEdit.sampleFill(editor.svg, hit.path)
                     : (picked != null && picked.startsWith('#') ? picked : null);
                 if (hex == null) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(content: Text(l10n.eyedropperNoColor)));
+                  ScaffoldMessenger.of(context).showNotice(l10n.eyedropperNoColor, replace: true);
                 } else {
                   editor.onColorPicked?.call(hex);
                 }

@@ -1,8 +1,8 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../color/color_adjust.dart';
 import '../../../../l10n/l10n.dart';
-import '../../color_adjust.dart';
 
 /// Photo-editor style adjustments of the painted color: pick what to change
 /// (hue, saturation, brightness...) and slide the ruler. Each adjustment keeps
