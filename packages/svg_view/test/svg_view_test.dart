@@ -171,6 +171,38 @@ void main() {
       expect(await pending, const Offset(-3.5, 12));
     });
 
+    test('the position stops at the end when the animation does not repeat', () {
+      final controller = SvgPlaybackController(cycle: const Duration(seconds: 2))..loops = false;
+      controller.report(seconds: 1, paused: false);
+      expect(controller.progress, .5);
+      controller.report(seconds: 5, paused: false);
+      expect(controller.progress, 1);
+      expect(controller.smoothProgress, 1);
+    });
+
+    test('drives two views at once, listening to the first', () {
+      final controller = SvgPlaybackController(cycle: const Duration(seconds: 2));
+      final first = _FakeTarget();
+      final second = _FakeTarget();
+      controller
+        ..attach(first)
+        ..report(seconds: 1, paused: false, from: first)
+        ..attach(second);
+      expect(second.calls.map((call) => call.$1), contains('seek'), reason: 'joins in step');
+
+      controller.report(seconds: 1.7, paused: false, from: second);
+      expect(controller.seconds, 1);
+      controller.pause();
+      expect(first.calls.last.$1, 'pause');
+      expect(second.calls.last.$1, 'pause');
+
+      controller
+        ..detach(first)
+        ..report(seconds: 1.8, paused: true, from: second);
+      expect(controller.isAttached, isTrue);
+      expect(controller.seconds, 1.8);
+    });
+
     test('ignores the renderer report that arrives right after a seek', () {
       final controller = SvgPlaybackController(cycle: const Duration(seconds: 2));
       controller.seekFraction(0.5);

@@ -72,6 +72,7 @@ class SvgView extends StatelessWidget {
         mode == SvgRenderMode.live &&
         platformSupportsLiveSvg &&
         !SvgViewScope.forceStillOf(context);
+    controller?.loops = loop;
     // flutter_svg ignores <style>, so the still renderer gets inlined CSS.
     final prepared = prepareSvgForDisplay(svg, scheme: scheme, loop: loop, inlineCss: !live);
     final child = live

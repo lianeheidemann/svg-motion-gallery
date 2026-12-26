@@ -7,6 +7,7 @@ import 'package:svg_core/svg_core.dart';
 /// marked `!important`: an SVG declaring `color-scheme: light dark` must not
 /// make the host paint an opaque canvas.
 ///
+/// Without [bridge] the page has no script: it plays and cannot be stopped.
 /// With [bridge] enabled the page exposes `window.__sm` (setSvg, play, pause,
 /// seek, restart, select) and reports `{t: seconds, p: paused, b: box}` every
 /// 200 ms (`b` is the selected element's box as fractions of the page, or
@@ -19,7 +20,6 @@ String buildHostHtml({
   bool interactive = false,
 }) {
   final script = bridge ? '<script>${_bridgeScript(autoplay: autoplay)}</script>' : '';
-  final pausedCss = !bridge && !autoplay ? '*{animation-play-state:paused!important}' : '';
   return '''<!doctype html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -29,7 +29,6 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 body{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none${interactive ? '' : ';pointer-events:none'}}
 #stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
 #stage>svg{width:100%;height:100%;display:block}
-$pausedCss
 </style></head>
 <body><div id="stage">$svg</div>$script</body></html>''';
 }
@@ -115,7 +114,18 @@ String _bridgeScript({required bool autoplay}) =>
   function applyPause(){
     var s = root();
     if (s && s.pauseAnimations) { paused ? s.pauseAnimations() : s.unpauseAnimations(); }
-    anims().forEach(function(a){ try { paused ? a.pause() : a.play(); } catch (e) {} });
+    anims().forEach(function(a){
+      try {
+        // Playing one that is over would start it again.
+        if (over(a)) return;
+        paused ? a.pause() : a.play();
+      } catch (e) {}
+    });
+  }
+  function over(a){
+    if (a.playState === 'finished') return true;
+    var timing = a.effect && a.effect.getComputedTiming();
+    return !!timing && a.currentTime >= timing.endTime;
   }
   var api = {
     setSvg: function(markup){ document.getElementById('stage').innerHTML = markup; applyPause(); report(); },
@@ -125,6 +135,8 @@ String _bridgeScript({required bool autoplay}) =>
       var s = root();
       if (s && s.setCurrentTime) s.setCurrentTime(t);
       anims().forEach(function(a){ try { a.currentTime = t * 1000; } catch (e) {} });
+      // One that was over runs again when moved back.
+      applyPause();
       report();
     },
     select: function(path, extra){ sel = path; more = extra || []; report(); },

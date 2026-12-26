@@ -12,7 +12,7 @@ String prepareSvgForDisplay(
   bool inlineCss = false,
   String? currentColor,
 }) {
-  final key = Object.hash(svg, scheme, loop, inlineCss, currentColor);
+  final key = (svg, scheme, loop, inlineCss, currentColor);
   final cached = _cache.remove(key);
   if (cached != null) {
     _cache[key] = cached;
@@ -29,4 +29,4 @@ String prepareSvgForDisplay(
 }
 
 const _cacheSize = 64;
-final _cache = <int, String>{};
+final _cache = <Object, String>{};

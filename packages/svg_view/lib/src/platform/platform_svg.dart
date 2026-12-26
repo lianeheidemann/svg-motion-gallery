@@ -26,9 +26,13 @@ class _WebViewSvg extends StatefulWidget {
 class _WebViewSvgState extends State<_WebViewSvg> implements SvgPlaybackTarget {
   final _web = WebViewController();
   var _loaded = false;
+  var _listening = false;
 
   LiveSvgConfig get _config => widget.config;
-  bool get _bridge => _config.controller != null;
+
+  /// The page needs its script to be controlled, and to stand still: styles
+  /// alone cannot stop SMIL animations.
+  bool get _bridge => _config.controller != null || !_config.autoplay;
 
   @override
   void initState() {
@@ -47,15 +51,17 @@ class _WebViewSvgState extends State<_WebViewSvg> implements SvgPlaybackTarget {
             ? NavigationDecision.navigate
             : NavigationDecision.prevent,
         onPageFinished: (_) {
+          if (!mounted) return;
           _loaded = true;
           _config.controller?.attach(this);
         },
       ),
     );
-    if (_bridge) {
+    if (_bridge && !_listening) {
+      _listening = true;
       await _web.addJavaScriptChannel('SmBridge', onMessageReceived: _onMessage);
     }
-    await _load();
+    if (mounted) await _load();
   }
 
   Future<void> _load() {
@@ -72,6 +78,7 @@ class _WebViewSvgState extends State<_WebViewSvg> implements SvgPlaybackTarget {
   }
 
   void _onMessage(JavaScriptMessage message) {
+    if (!mounted) return;
     final data = jsonDecode(message.message);
     if (data is! Map) return;
     if (data.containsKey('m')) {
@@ -91,6 +98,7 @@ class _WebViewSvgState extends State<_WebViewSvg> implements SvgPlaybackTarget {
     if (seconds is num && paused is bool) {
       final box = data['b'];
       _config.controller?.report(
+        from: this,
         seconds: seconds.toDouble(),
         paused: paused,
         box: box is List
@@ -114,13 +122,17 @@ class _WebViewSvgState extends State<_WebViewSvg> implements SvgPlaybackTarget {
   void didUpdateWidget(covariant _WebViewSvg oldWidget) {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget.config;
+    final reload =
+        old.scheme != _config.scheme ||
+        old.interactive != _config.interactive ||
+        (old.controller == null) != (_config.controller == null) ||
+        (_config.controller == null && old.autoplay != _config.autoplay);
     if (old.controller != _config.controller) {
       old.controller?.detach(this);
-      if (_loaded) _config.controller?.attach(this);
+      // A page about to be loaded again attaches when it is ready.
+      if (_loaded && !reload) _config.controller?.attach(this);
     }
-    if (old.scheme != _config.scheme ||
-        old.interactive != _config.interactive ||
-        (old.controller == null) != (_config.controller == null)) {
+    if (reload) {
       unawaited(_configure());
     } else if (old.svg != _config.svg) {
       if (_bridge && _loaded) {

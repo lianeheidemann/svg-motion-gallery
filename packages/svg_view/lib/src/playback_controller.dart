@@ -18,7 +18,20 @@ class SvgPlaybackController extends ChangeNotifier {
   /// Length of one animation cycle (from `SvgMetadata.cycleDuration`).
   Duration? cycle;
 
-  SvgPlaybackTarget? _target;
+  /// Whether the animation starts over at the end of the [cycle].
+  bool loops = true;
+
+  /// The views driven together (light and dark side by side). Only the first
+  /// one is listened to and measured.
+  final _targets = <SvgPlaybackTarget>[];
+  SvgPlaybackTarget? get _target => _targets.firstOrNull;
+
+  void _invokeAll(String method, [List<Object?> arguments = const []]) {
+    for (final target in _targets) {
+      target.invoke(method, arguments);
+    }
+  }
+
   bool _playing;
   double _seconds = 0;
 
@@ -55,7 +68,7 @@ class SvgPlaybackController extends ChangeNotifier {
     _selection = indices == null ? null : List.unmodifiable(indices);
     _also = [for (final path in extra) List.unmodifiable(path)];
     _selectionBoxes = const [];
-    _target?.invoke('select', [_selection, _also]);
+    _invokeAll('select', [_selection, _also]);
     notifyListeners();
   }
 
@@ -127,31 +140,30 @@ class SvgPlaybackController extends ChangeNotifier {
   double get seconds => _seconds;
 
   /// Position inside the current cycle, 0..1.
-  double get progress {
-    final length = cycle == null ? 0 : cycle!.inMicroseconds / Duration.microsecondsPerSecond;
-    if (length <= 0) return 0;
-    return (_seconds % length) / length;
-  }
+  double get progress => _fraction(_seconds);
 
   /// Like [progress] but advanced by the time elapsed since the last report
   /// while playing, so a slider driven by it glides instead of stepping.
-  /// Wraps around at the end of the cycle.
-  double get smoothProgress {
+  double get smoothProgress => _fraction(_now);
+
+  double get _now =>
+      _seconds + (_playing && isAttached ? _sinceReport.elapsedMicroseconds / 1e6 : 0);
+
+  double _fraction(double seconds) {
     final length = cycle == null ? 0 : cycle!.inMicroseconds / Duration.microsecondsPerSecond;
     if (length <= 0) return 0;
-    final extra = _playing && isAttached ? _sinceReport.elapsedMicroseconds / 1e6 : 0;
-    return ((_seconds + extra) % length) / length;
+    return loops ? (seconds % length) / length : (seconds / length).clamp(0.0, 1.0);
   }
 
   void play() {
     _playing = true;
-    _target?.invoke('play');
+    _invokeAll('play');
     notifyListeners();
   }
 
   void pause() {
     _playing = false;
-    _target?.invoke('pause');
+    _invokeAll('pause');
     notifyListeners();
   }
 
@@ -166,7 +178,7 @@ class SvgPlaybackController extends ChangeNotifier {
     _sinceSeek
       ..reset()
       ..start();
-    _target?.invoke('seek', [seconds]);
+    _invokeAll('seek', [seconds]);
     notifyListeners();
   }
 
@@ -174,26 +186,33 @@ class SvgPlaybackController extends ChangeNotifier {
     _playing = true;
     _seconds = 0;
     _sinceReport.reset();
-    _target?.invoke('restart');
+    _invokeAll('restart');
     notifyListeners();
   }
 
-  /// Called by renderers.
+  /// Called by renderers when they are ready. One that joins another starts
+  /// where that one is.
   @internal
   void attach(SvgPlaybackTarget target) {
-    _target = target;
+    if (!_targets.contains(target)) _targets.add(target);
+    if (!identical(target, _target)) target.invoke('seek', [_now]);
     target.invoke(_playing ? 'play' : 'pause');
     if (_selection != null) target.invoke('select', [_selection, _also]);
   }
 
   @internal
-  void detach(SvgPlaybackTarget target) {
-    if (identical(_target, target)) _target = null;
-  }
+  void detach(SvgPlaybackTarget target) => _targets.remove(target);
 
-  /// Called by renderers with the timeline state.
+  /// Called by renderers with the timeline state. What comes [from] a view
+  /// other than the first one is ignored.
   @internal
-  void report({required double seconds, required bool paused, List<double>? box}) {
+  void report({
+    required double seconds,
+    required bool paused,
+    List<double>? box,
+    SvgPlaybackTarget? from,
+  }) {
+    if (from != null && !identical(from, _target)) return;
     final settling = _sinceSeek.isRunning && _sinceSeek.elapsed < _seekSettle;
     final next = settling ? _seconds : seconds;
     // Four numbers (left, top, right, bottom) per outlined element.
