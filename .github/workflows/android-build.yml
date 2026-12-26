@@ -29,6 +29,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: code
+
 jobs:
   apk:
     name: Build release APK
@@ -85,5 +89,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.version.outputs.artifact }}
-          path: ${{ steps.version.outputs.artifact }}.apk
+          path: code/${{ steps.version.outputs.artifact }}.apk
           if-no-files-found: error

@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/icon/icon-svg-gallery-v2-5.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/icon/icon-svg-gallery-v2-5.png" />
-    <img src="assets/icon/icon-svg-gallery-v2-5.png" alt="SVG Motion Gallery logo" width="160" />
+    <source media="(prefers-color-scheme: dark)" srcset="code/assets/icon/icon-svg-gallery-v2-5.png" />
+    <source media="(prefers-color-scheme: light)" srcset="code/assets/icon/icon-svg-gallery-v2-5.png" />
+    <img src="code/assets/icon/icon-svg-gallery-v2-5.png" alt="SVG Motion Gallery logo" width="160" />
   </picture>
 </p>
 
@@ -17,7 +17,7 @@
 
 <p><em>View, animate and edit SVG files on Android.</em></p>
 
-<img width="220" alt="Status: under construction" src="assets/badge/badge_under-construction_v2.svg" /><br>
+<img width="220" alt="Status: under construction" src="docs/badge/badge_under-construction_v2.svg" /><br>
 
 <p>
   <a href="https://github.com/lianeheidemann/svg-motion-gallery/actions/workflows/ci.yml"><img height="21" alt="CI" src="https://img.shields.io/github/actions/workflow/status/lianeheidemann/svg-motion-gallery/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=0D1117" /></a>
@@ -53,7 +53,7 @@
 
 <div align="center">
     
-<img width="100%" src="assets/svg-gallery-interface-v8.webp" />
+<img width="100%" src="docs/interface/svg-gallery-interface-v8.webp" />
 
 </div>
 
@@ -165,7 +165,7 @@ Android installs an update only if it has the **same signing key** and a **highe
 
 <div align="center">
 
-<img width="220" src="assets/svg-gallery-interface-v4.webp">
+<img width="220" src="docs/interface/svg-gallery-interface-v4.webp">
 
 </div>
 

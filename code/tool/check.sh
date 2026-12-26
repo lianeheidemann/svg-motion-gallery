@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every check CI runs, in the same order. Usage: ./tool/check.sh
+# Runs every check CI runs, in the same order. Usage: ./code/tool/check.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

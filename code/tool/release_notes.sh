@@ -8,6 +8,6 @@ notes=$(awk -v heading="## [$version]" '
   index($0, heading) == 1 { inside = 1; next }
   inside && /^## / { exit }
   inside { print }
-' CHANGELOG.md | sed -e '/./,$!d')
+' ../CHANGELOG.md | sed -e '/./,$!d')
 [ -n "$notes" ] || { echo "CHANGELOG.md has no section \"## [$version]\"" >&2; exit 1; }
 echo "$notes"
