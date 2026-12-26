@@ -160,6 +160,11 @@ String formatNumber(double value) {
   return text == '-0' ? '0' : text;
 }
 
+/// The numbers of a list such as `points` or the arguments of a transform,
+/// separated by spaces or commas; what is not a number is skipped.
+List<double> parseNumbers(String text) =>
+    text.trim().split(RegExp(r'[\s,]+')).map(double.tryParse).whereType<double>().toList();
+
 /// Parses a length such as `800`, `800px` or `12.5`. Percentages and other
 /// relative units return null because they cannot be resolved statically.
 double? parseLength(String? value) {
