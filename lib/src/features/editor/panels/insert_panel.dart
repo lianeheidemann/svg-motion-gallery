@@ -7,6 +7,7 @@ import 'package:svg_core/svg_core.dart';
 import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 import 'insert/insert_widgets.dart';
+import 'insert/inserted_shape.dart';
 
 /// Adds shapes and text centered on the canvas.
 class InsertPanel extends StatefulWidget {
@@ -30,13 +31,9 @@ class _InsertPanelState extends State<InsertPanel> {
   /// showing that color instead of the one stored in the file.
   var _picking = false;
 
-  /// How new shapes are born: the controls below only edit what is selected,
-  /// so these never change.
-  static const _size = 30.0;
-  static const _width = 100.0;
-  static const _height = 100.0;
+  /// How new shapes are born: hollow, a third of the canvas, thin outline.
+  static const _size = .3;
   static const _stroke = 1.5;
-  static const _filled = false;
   double? _liveWidth;
   double? _liveHeight;
   double? _liveScale;
@@ -73,197 +70,94 @@ class _InsertPanelState extends State<InsertPanel> {
 
   EditorController get editor => widget.editor;
 
-  /// Shapes are resized in their own geometry, so the outline keeps its
-  /// thickness; what cannot be (text, paths) is scaled instead.
-  SvgEditResult _scaled(ElementPath path, double scale) =>
-      SvgShapeSize.stretch(editor.svg, path, size: scale) ??
-      SvgTransformEdit.apply(
-        editor.svg,
-        path,
-        SvgTransformEdit.read(editor.svg, path).copyWith(scale: scale),
-      );
-
-  /// Size, width and height of [path] as factors (1 = as drawn).
-  SvgShapeFactors _factors(ElementPath path) {
-    if (SvgShapeSize.canStretch(editor.svg, path)) return SvgShapeSize.read(editor.svg, path);
-    final values = SvgTransformEdit.read(editor.svg, path);
-    return (size: values.scale, width: values.widthFactor, height: values.heightFactor);
-  }
-
-  /// The smaller side of the canvas: outlines are a percentage of it, so the
-  /// same slider suits a 24-unit icon and a 1000-unit drawing.
   double get _side {
     final canvas = editor.metadata.canvas;
     return math.min(canvas.width, canvas.height);
   }
 
-  /// Sets the outline [percent] (of the canvas side); the first time, the
-  /// outline also gets a color.
-  String _outlined(ElementPath path, double percent, Color fallback) {
-    final width = percent / 100 * _side;
-    var svg = editor.svg;
-    final paint = SvgPaintEdit.read(svg, path);
-    final hasStroke = paint.stroke != null && paint.stroke != 'none';
-    if (width > 0 && !hasStroke) svg = SvgPaintEdit.setStroke(svg, path, colorToHex(fallback));
-    return SvgPaintEdit.setStrokeWidth(svg, path, width);
-  }
-
-  /// The tag of what the user drew at [path] (a layer's editor groups, made
-  /// when it is moved, scaled or rotated, are part of the layer).
-  String? _shapeTag(ElementPath path) =>
-      editor.layers.where((layer) => layer.path == path).firstOrNull?.tag;
-
-  /// Closed shapes can be filled or hollow; lines and text cannot.
-  bool _fillable(ElementPath path) =>
-      const {'rect', 'circle', 'ellipse', 'polygon', 'path'}.contains(_shapeTag(path));
-
-  bool _isFilled(ElementPath path) {
-    final fill = SvgPaintEdit.read(editor.svg, path).fill;
-    return fill != 'none' && fill != 'transparent';
-  }
-
-  /// Fills the shape with [fallback] (keeping a fill it already has), or
-  /// hollows it (keeping an outline so it does not disappear).
-  void _setFilled(ElementPath path, bool filled, Color fallback) {
-    final paint = SvgPaintEdit.read(editor.svg, path);
-    final own = paint.strokeColor ?? paint.fillColor ?? colorToHex(fallback);
-    var svg = editor.svg;
-    if (filled) {
-      svg = SvgPaintEdit.setFill(svg, path, colorToHex(fallback));
-    } else {
-      svg = SvgPaintEdit.setFill(svg, path, 'none');
-      if (paint.stroke == null || paint.stroke == 'none') {
-        svg = SvgPaintEdit.setStroke(svg, path, own);
-      }
-      if ((paint.strokeWidth ?? 0) <= 0) {
-        svg = SvgPaintEdit.setStrokeWidth(svg, path, _side * 0.015);
-      }
-    }
-    editor.commit(svg);
-  }
-
-  /// The outline color of a shape, else its fill (text has only a fill).
-  Color? _shapeColor(ElementPath path) {
-    final paint = SvgPaintEdit.read(editor.svg, path);
-    final stroke = paint.stroke == 'none' ? null : paint.strokeColor;
-    final fill = paint.fill == 'none' ? null : paint.fillColor;
-    final hex = stroke ?? fill;
-    return hex == null ? null : colorFromHex(hex);
-  }
-
-  /// The outline color of a shape, or null when it has none.
-  Color? _shapeOutline(ElementPath path) {
-    final paint = SvgPaintEdit.read(editor.svg, path);
-    final hex = paint.stroke == 'none' ? null : paint.strokeColor;
-    return hex == null ? null : colorFromHex(hex);
-  }
-
-  /// The fill color of a shape, or null when it is hollow.
-  Color? _shapeFill(ElementPath path) {
-    final paint = SvgPaintEdit.read(editor.svg, path);
-    final hex = paint.fill == 'none' || paint.fill == 'transparent' ? null : paint.fillColor;
-    return hex == null ? null : colorFromHex(hex);
-  }
-
-  /// [svg] with the shape at [path] painted [color]: the fill when it has one
-  /// (filled shapes, text) and the outline when it has one (hollow shapes,
-  /// lines). Only for text, which has a single color.
-  String _recolor(String svg, ElementPath path, Color color) {
-    final paint = SvgPaintEdit.read(svg, path);
-    final hex = colorToHex(color);
-    final hasStroke = paint.stroke != null && paint.stroke != 'none';
-    final hasFill = paint.fill != 'none' && (paint.fill != null || !hasStroke);
-    var result = svg;
-    if (hasFill) result = SvgPaintEdit.setFill(result, path, hex);
-    if (hasStroke) result = SvgPaintEdit.setStroke(result, path, hex);
-    return result;
-  }
-
-  /// [svg] with the outline of the shape at [path] painted [color]; an
-  /// outline that is not there yet gets a thin one.
-  String _recolorOutline(String svg, ElementPath path, Color color) {
-    var result = SvgPaintEdit.setStroke(svg, path, colorToHex(color));
-    if ((SvgPaintEdit.read(result, path).strokeWidth ?? 0) <= 0) {
-      result = SvgPaintEdit.setStrokeWidth(result, path, _side * 0.015);
-    }
-    return result;
+  /// What the controls change: only what this tab added (the Text tab edits
+  /// text and the Insert tab edits shapes), never a layer of the file.
+  InsertedShape? _selected() {
+    final path = editor.selection;
+    if (path == null || !SvgInsertEdit.isInserted(editor.svg, path)) return null;
+    final layer = editor.layers.where((layer) => layer.path == path).firstOrNull;
+    final shape = InsertedShape(editor.svg, path, side: _side, tag: layer?.tag);
+    if (shape.isText != widget.text) return null;
+    return SvgHitTest.movables(editor.svg).any((m) => m.path == path) ? shape : null;
   }
 
   /// A color was picked: it is the color of the next shapes, and it repaints
   /// the selected shape (right away when [live], as one undoable step when not).
-  void _pick(Color value, ElementPath? shape, {bool live = false}) {
+  void _pick(Color value, InsertedShape? shape, {bool live = false}) {
     setState(() {
       _color = value;
       _picking = live;
     });
     if (shape == null) return;
-    final svg = widget.text
-        ? _recolor(editor.svg, shape, value)
-        : _recolorOutline(editor.svg, shape, value);
+    final svg = widget.text ? shape.recolorText(value) : shape.recolorOutline(value);
     live ? editor.preview(svg) : editor.commit(svg);
   }
 
   /// Same for the fill color.
-  void _pickFill(Color value, ElementPath? shape, {bool live = false}) {
+  void _pickFill(Color value, InsertedShape? shape, {bool live = false}) {
     setState(() {
       _fillColor = value;
       _picking = live;
     });
-    if (shape == null || !_isFilled(shape)) return;
-    final svg = SvgPaintEdit.setFill(editor.svg, shape, colorToHex(value));
+    if (shape == null || !shape.isFilled) return;
+    final svg = shape.recolorFill(value);
     live ? editor.preview(svg) : editor.commit(svg);
   }
 
-  /// A shape button was tapped: the shape is added right away, with the
-  /// colors, size, outline and stretch set below.
-  void _insert(SvgShapeKind kind, Color outline, Color fill) {
-    var result = SvgInsertEdit.insert(
+  /// A shape button was tapped: the shape is added right away.
+  void _insert(SvgShapeKind kind, Color outline, Color fill) => editor.apply(
+    SvgInsertEdit.insert(
       editor.svg,
       kind,
       color: colorToHex(outline),
       fillColor: colorToHex(fill),
-      size: _size / 100,
+      size: _size,
       text: _text?.text ?? '',
-      filled: _filled,
+      filled: false,
       strokeWidth: _stroke / 100 * _side,
-    );
-    if (_width != 100 || _height != 100) {
-      // In the shape's own geometry, so the outline keeps its thickness.
-      result =
-          SvgShapeSize.stretch(
-            result.svg,
-            result.selection!,
-            width: _width / 100,
-            height: _height / 100,
-          ) ??
-          SvgTransformEdit.apply(
-            result.svg,
-            result.selection,
-            SvgTransformValues.identity.copyWith(
-              widthFactor: _width / 100,
-              heightFactor: _height / 100,
-            ),
-          );
-    }
-    editor.apply(result);
-  }
+    ),
+  );
 
-  /// The selected shape stretched to [width] x [height] percent.
-  SvgEditResult _stretched(ElementPath path, {double? width, double? height}) =>
-      SvgShapeSize.stretch(
-        editor.svg,
-        path,
-        width: width == null ? null : width / 100,
-        height: height == null ? null : height / 100,
-      ) ??
-      SvgTransformEdit.apply(
-        editor.svg,
-        path,
-        SvgTransformEdit.read(editor.svg, path).copyWith(
-          widthFactor: width == null ? null : width / 100,
-          heightFactor: height == null ? null : height / 100,
-        ),
-      );
+  /// A percentage slider of the selected shape, greyed out without one.
+  /// Dragging previews [edit]; lifting the finger keeps it.
+  Widget _slider(
+    String name, {
+    required String label,
+    required double value,
+    required double min,
+    required double max,
+    int fractionDigits = 0,
+    required ValueChanged<double?> live,
+    required void Function(double value, {required bool commit})? edit,
+  }) => SliderField(
+    key: Key('selected-$name'),
+    label: label,
+    value: value.clamp(min, max),
+    min: min,
+    max: max,
+    fractionDigits: fractionDigits,
+    unit: '%',
+    onChanged: edit == null
+        ? null
+        : (v) {
+            setState(() => live(v));
+            edit(v, commit: false);
+          },
+    onChangeEnd: edit == null
+        ? null
+        : (v) {
+            live(null);
+            edit(v, commit: true);
+          },
+  );
+
+  void _resize(SvgEditResult result, {required bool commit}) =>
+      commit ? editor.apply(result) : editor.preview(result.svg);
 
   /// [children] greyed out and untouchable while [off].
   List<Widget> _dimmed(bool off, List<Widget> children) => off
@@ -280,37 +174,17 @@ class _InsertPanelState extends State<InsertPanel> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final palette = [for (final hex in editor.palette) colorFromHex(hex)!];
-    final selection = editor.selection;
-    // Only what this tab added is resized here, never a layer of the file.
-    // The Text tab edits text and the Insert tab edits shapes: anything else
-    // leaves the controls greyed out.
-    final selectedShape =
-        selection != null &&
-            SvgInsertEdit.isInserted(editor.svg, selection) &&
-            (_shapeTag(selection) == 'text') == widget.text &&
-            SvgHitTest.movables(editor.svg).any((m) => m.path == selection)
-        ? selection
-        : null;
-    final enabled = selectedShape != null;
-    final strokeNow = selectedShape == null
-        ? 0.0
-        : (SvgPaintEdit.read(editor.svg, selectedShape).strokeWidth ?? 0) / _side * 100;
-    final primary = Theme.of(context).colorScheme.primary;
+    final shape = _selected();
+    final factors = shape?.factors ?? (size: 1.0, width: 1.0, height: 1.0);
     // With a shape selected the rows show (and change) that shape's colors.
-    final shown = selectedShape != null && !_picking;
+    final shown = _picking ? null : shape;
     final color =
-        (shown
-            ? (widget.text ? _shapeColor(selectedShape) : _shapeOutline(selectedShape))
-            : null) ??
+        (widget.text ? shown?.color : shown?.outlineColor) ??
         _color ??
-        primary;
-    final fill = (shown ? _shapeFill(selectedShape) : null) ?? _fillColor ?? color;
+        Theme.of(context).colorScheme.primary;
+    final fill = shown?.fillColor ?? _fillColor ?? color;
     // The fill color only matters while the shapes are filled.
-    final showFill =
-        !widget.text &&
-        selectedShape != null &&
-        _fillable(selectedShape) &&
-        _isFilled(selectedShape);
+    final showFill = !widget.text && shape != null && shape.isFillable && shape.isFilled;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
@@ -336,10 +210,10 @@ class _InsertPanelState extends State<InsertPanel> {
                   FilterChip(
                     key: const Key('selected-filled'),
                     label: Text(l10n.filledShape),
-                    selected: selectedShape != null && _isFilled(selectedShape),
-                    onSelected: selectedShape == null || !_fillable(selectedShape)
+                    selected: shape != null && shape.isFilled,
+                    onSelected: shape == null || !shape.isFillable
                         ? null
-                        : (v) => _setFilled(selectedShape, v, fill),
+                        : (v) => editor.commit(shape.filled(v, fill)),
                   ),
                 ],
               ),
@@ -352,12 +226,12 @@ class _InsertPanelState extends State<InsertPanel> {
                 picker: _fillPicker,
                 hex: _fillHex,
                 togglePicker: _toggleFillPicker,
-                pick: (value, {live = false}) => _pickFill(value, selectedShape, live: live),
+                pick: (value, {live = false}) => _pickFill(value, shape, live: live),
                 closePicker: () => setState(() => _fillPicker = InsertColorPicker.none),
                 palette: palette,
               ),
             ..._dimmed(
-              !enabled,
+              shape == null,
               insertColorSection(
                 context,
                 label: widget.text ? l10n.color : l10n.outline,
@@ -366,97 +240,61 @@ class _InsertPanelState extends State<InsertPanel> {
                 picker: _picker,
                 hex: _hex,
                 togglePicker: _togglePicker,
-                pick: (value, {live = false}) => _pick(value, selectedShape, live: live),
+                pick: (value, {live = false}) => _pick(value, shape, live: live),
                 closePicker: () => setState(() => _picker = InsertColorPicker.none),
                 palette: palette,
               ),
             ),
-            SliderField(
-              key: const Key('selected-size'),
+            _slider(
+              'size',
               label: l10n.shapeSize,
-              value: selectedShape == null
-                  ? 100
-                  : (_liveScale ?? _factors(selectedShape).size * 100).clamp(5, 400),
+              value: _liveScale ?? factors.size * 100,
               min: 5,
               max: 400,
-              unit: '%',
-              onChanged: selectedShape == null
+              live: (v) => _liveScale = v?.roundToDouble(),
+              edit: shape == null
                   ? null
-                  : (v) {
-                      setState(() => _liveScale = v.roundToDouble());
-                      editor.preview(_scaled(selectedShape, v / 100).svg);
-                    },
-              onChangeEnd: selectedShape == null
-                  ? null
-                  : (v) {
-                      _liveScale = null;
-                      editor.apply(_scaled(selectedShape, v.roundToDouble() / 100));
-                    },
+                  : (v, {required commit}) =>
+                        _resize(shape.resized(size: v.roundToDouble() / 100), commit: commit),
             ),
-            SliderField(
-              key: const Key('selected-width'),
+            _slider(
+              'width',
               label: l10n.width,
-              value: selectedShape == null
-                  ? 100
-                  : (_liveWidth ?? _factors(selectedShape).width * 100).clamp(10, 400),
+              value: _liveWidth ?? factors.width * 100,
               min: 10,
               max: 400,
-              unit: '%',
-              onChanged: selectedShape == null
+              live: (v) => _liveWidth = v?.roundToDouble(),
+              edit: shape == null
                   ? null
-                  : (v) {
-                      setState(() => _liveWidth = v.roundToDouble());
-                      editor.preview(_stretched(selectedShape, width: v.roundToDouble()).svg);
-                    },
-              onChangeEnd: selectedShape == null
-                  ? null
-                  : (v) {
-                      _liveWidth = null;
-                      editor.apply(_stretched(selectedShape, width: v.roundToDouble()));
-                    },
+                  : (v, {required commit}) =>
+                        _resize(shape.resized(width: v.roundToDouble() / 100), commit: commit),
             ),
-            SliderField(
-              key: const Key('selected-height'),
+            _slider(
+              'height',
               label: l10n.height,
-              value: selectedShape == null
-                  ? 100
-                  : (_liveHeight ?? _factors(selectedShape).height * 100).clamp(10, 400),
+              value: _liveHeight ?? factors.height * 100,
               min: 10,
               max: 400,
-              unit: '%',
-              onChanged: selectedShape == null
+              live: (v) => _liveHeight = v?.roundToDouble(),
+              edit: shape == null
                   ? null
-                  : (v) {
-                      setState(() => _liveHeight = v.roundToDouble());
-                      editor.preview(_stretched(selectedShape, height: v.roundToDouble()).svg);
-                    },
-              onChangeEnd: selectedShape == null
-                  ? null
-                  : (v) {
-                      _liveHeight = null;
-                      editor.apply(_stretched(selectedShape, height: v.roundToDouble()));
-                    },
+                  : (v, {required commit}) =>
+                        _resize(shape.resized(height: v.roundToDouble() / 100), commit: commit),
             ),
             if (!widget.text)
-              SliderField(
-                key: const Key('selected-stroke'),
+              _slider(
+                'stroke',
                 label: l10n.outline,
-                value: (_liveStroke ?? strokeNow).clamp(0, 10),
+                value: _liveStroke ?? shape?.outlinePercent ?? 0,
                 min: 0,
                 max: 10,
                 fractionDigits: 1,
-                unit: '%',
-                onChanged: selectedShape == null
+                live: (v) => _liveStroke = v,
+                edit: shape == null
                     ? null
-                    : (v) {
-                        setState(() => _liveStroke = v);
-                        editor.preview(_outlined(selectedShape, v, color));
-                      },
-                onChangeEnd: selectedShape == null
-                    ? null
-                    : (v) {
-                        _liveStroke = null;
-                        editor.commit(_outlined(selectedShape, v, color));
+                    : (v, {required commit}) {
+                        final svg = shape.outlined(v, color);
+                        commit ? editor.commit(svg) : editor.preview(svg);
                       },
               ),
             if (widget.text)
@@ -469,9 +307,9 @@ class _InsertPanelState extends State<InsertPanel> {
                 IconButton.outlined(
                   key: const Key('delete-shape'),
                   tooltip: l10n.deleteSelectedElement,
-                  onPressed: selectedShape == null
+                  onPressed: shape == null
                       ? null
-                      : () => editor.apply(SvgLayers.remove(editor.svg, selectedShape)),
+                      : () => editor.apply(SvgLayers.remove(editor.svg, shape.path)),
                   icon: const Icon(Icons.delete_outline_rounded),
                 ),
                 const Spacer(),
