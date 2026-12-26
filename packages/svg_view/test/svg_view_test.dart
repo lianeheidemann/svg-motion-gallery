@@ -69,11 +69,10 @@ void main() {
         bridge: true,
         autoplay: false,
         interactive: true,
-        viewId: 'v1',
       );
       expect(html, contains('window.__sm = api'));
       expect(html, contains('var paused = true'));
-      expect(html, contains("smId: 'v1'"));
+      expect(html, contains('SmBridge.postMessage'));
       expect(html, isNot(contains('pointer-events:none')));
     });
   });

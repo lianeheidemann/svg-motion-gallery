@@ -22,7 +22,6 @@ void main() {
         ..toggleTheme()
         ..toggleLanguage()
         ..setAccent(AccentColor.orange)
-        ..setSlideshowSeconds(9)
         ..setHighQualityPreviews(false);
       await pumpEventQueue();
 
@@ -31,7 +30,6 @@ void main() {
       expect(reloaded.value.darkMode, isFalse);
       expect(reloaded.value.language, AppLanguage.english);
       expect(reloaded.value.accent, AccentColor.orange);
-      expect(reloaded.value.slideshowSeconds, 9);
       expect(reloaded.value.highQualityPreviews, isFalse);
     });
   });

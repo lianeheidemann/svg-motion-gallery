@@ -1,7 +1,6 @@
 import 'device_storage.dart';
 
-/// In-memory [DeviceStorage] used by tests and by the web preview that
-/// stands in for a phone.
+/// In-memory [DeviceStorage] that stands in for a phone in tests.
 class MemoryDeviceStorage implements DeviceStorage {
   MemoryDeviceStorage({this.supported = true, this.granted = false, this.grantOnRequest = true});
 
@@ -18,6 +17,9 @@ class MemoryDeviceStorage implements DeviceStorage {
 
   /// Paths whose deletion fails (read-only files, revoked permission...).
   final failDeletes = <String>{};
+
+  /// Simulates a full or read-only storage: [create] fails.
+  bool failCreates = false;
 
   final _files = <String, ({String content, DateTime modified})>{};
 
@@ -72,15 +74,21 @@ class MemoryDeviceStorage implements DeviceStorage {
   static const mainRoot = '/storage/emulated/0';
 
   @override
-  Future<String?> create(String folder, String name, String content) async {
-    if (!granted || !name.toLowerCase().endsWith('.svg')) return null;
+  Future<String?> create(
+    String folder,
+    String name,
+    String content, {
+    bool keepName = false,
+    DateTime? modified,
+  }) async {
+    if (!granted || failCreates || !name.toLowerCase().endsWith('.svg')) return null;
     final base = name.substring(0, name.length - 4);
     var counter = 2;
-    while (_files.containsKey('$mainRoot/$folder/$base-$counter.svg')) {
-      counter++;
+    var path = '$mainRoot/$folder/${keepName ? base : '$base-${counter++}'}.svg';
+    while (_files.containsKey(path)) {
+      path = '$mainRoot/$folder/$base-${counter++}.svg';
     }
-    final path = '$mainRoot/$folder/$base-$counter.svg';
-    addFile(path, content);
+    addFile(path, content, modified: modified);
     return path;
   }
 

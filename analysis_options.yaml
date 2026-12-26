@@ -14,8 +14,6 @@ analyzer:
     - "**/*.g.dart"
     - lib/src/l10n/gen/**
     - android/**
-    - ios/**
-    - web/**
     - build/**
 
 linter:

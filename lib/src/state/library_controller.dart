@@ -13,24 +13,19 @@ import 'gallery_filter.dart';
 
 export 'gallery_filter.dart';
 
-/// A file picked for import.
-typedef ImportedSvg = ({String name, String content});
-
-/// Outcome of an import: how many files were added and which were refused.
-typedef ImportReport = ({List<SvgDocument> imported, List<String> rejected});
-
 /// Outcome of deleting several documents at once.
 typedef DeleteReport = ({int deleted, int failed});
 
 /// Holds the gallery in memory and persists every change.
 ///
-/// Two kinds of documents live side by side:
-/// * **library** documents (imported files and the demos) whose markup and
-///   index are saved through [SvgRepository];
-/// * **device** documents: `.svg` files found on the phone's storage through
-///   [DeviceStorage]. They are never written to the library index (the file
-///   itself is the source of truth), their markup is read on demand, and
-///   editing or deleting them changes the real file.
+/// Documents are `.svg` files on the phone's storage, found through
+/// [DeviceStorage] (**device** documents). The file itself is the source of
+/// truth: its markup is read on demand, and editing, renaming or deleting it
+/// changes the real file.
+///
+/// **Library** documents are the ones still kept inside the app through
+/// [SvgRepository]: the demos and files from older versions. As soon as file
+/// access is allowed they become real files in [deviceCopiesFolder].
 class LibraryController extends ChangeNotifier {
   LibraryController(
     this._repository, {
@@ -64,9 +59,10 @@ class LibraryController extends ChangeNotifier {
   var _filter = GalleryFilter.all;
   var _query = '';
   late DeviceAccess _access;
-  var _refreshing = false;
+  Future<void>? _refresh;
   var _scanning = false;
   Future<void>? _bulkLoad;
+  Completer<void>? _busy;
 
   bool get isLoading => _loading;
   GalleryFilter get filter => _filter;
@@ -97,8 +93,6 @@ class LibraryController extends ChangeNotifier {
         list = list.where((doc) => doc.isFavorite);
       case GalleryFilter.adaptive:
         list = list.where((doc) => metadataOf(doc).themeSupport.isAdaptive);
-      case GalleryFilter.device:
-        list = list.where((doc) => doc.isOnDevice);
       case GalleryFilter.recent:
         final recent = list.where((doc) => doc.lastOpenedAt != null).toList()
           ..sort((a, b) => b.lastOpenedAt!.compareTo(a.lastOpenedAt!));
@@ -195,14 +189,17 @@ class LibraryController extends ChangeNotifier {
   /// Sends the user to the system screen that allows file access.
   Future<void> requestDeviceAccess() => _device.requestAccess();
 
-  /// Checks the permission and, when granted, rescans the phone's storage.
-  Future<void> refreshDevice() async {
+  /// Checks the permission and, when granted, rescans the phone's storage and
+  /// moves what is still inside the app to it. Calls made meanwhile share it.
+  Future<void> refreshDevice() => _refresh ??= _refreshDevice().whenComplete(() {
+    _refresh = null;
+  });
+
+  Future<void> _refreshDevice() async {
     if (!_device.isSupported) {
       _access = DeviceAccess.unsupported;
       return;
     }
-    if (_refreshing) return;
-    _refreshing = true;
     try {
       final granted = await _device.hasAccess();
       _access = granted ? DeviceAccess.granted : DeviceAccess.denied;
@@ -215,12 +212,99 @@ class LibraryController extends ChangeNotifier {
       notifyListeners();
       _deviceMeta ??= await _metaStore.load();
       _applyScan(await _device.scan());
+      await _moveLibraryToDevice();
     } catch (error, stack) {
       reportStorageError(error, stack);
     } finally {
-      _refreshing = false;
       _scanning = false;
       notifyListeners();
+    }
+  }
+
+  /// Turns every library document into a real file. One that cannot be moved
+  /// stays in the app and is tried again on the next refresh.
+  Future<void> _moveLibraryToDevice() async {
+    // Last first: if the dates cannot be kept, the order still is.
+    for (final document in _documents.reversed.toList()) {
+      try {
+        await _exclusive(() => _moveToDevice(document.id));
+      } catch (error, stack) {
+        reportStorageError(error, stack);
+      }
+    }
+  }
+
+  /// The copy inside the app is erased only after the file exists and the
+  /// index no longer lists it, so an interruption never loses the SVG.
+  Future<void> _moveToDevice(String id) async {
+    SvgDocument? find() => _documents.where((doc) => doc.id == id).firstOrNull;
+    final document = find();
+    final content = _contents[id];
+    // A file the scan would skip would vanish from the gallery.
+    if (document == null || content == null || !isListableSvg(content)) return;
+    // Names starting with a dot are hidden files.
+    final name = SvgDocument.normalizeName(document.name.replaceFirst(RegExp(r'^\.+'), ''));
+    final twin = await _sameFileOnDevice(name, content);
+    final path =
+        twin?.sourcePath ??
+        await _device.create(
+          deviceCopiesFolder,
+          name,
+          content,
+          keepName: true,
+          modified: document.modifiedAt,
+        );
+    // Read again: it may have been opened or favorited meanwhile.
+    final current = find();
+    if (path == null || current == null) return;
+    _documents.removeWhere((doc) => doc.id == id);
+    if (twin == null) {
+      final moved = current.copyWith(
+        name: path.substring(path.lastIndexOf('/') + 1),
+        sizeBytes: utf8Length(content),
+        sourcePath: path,
+      );
+      // Same id, so a screen showing it keeps working.
+      _deviceDocs = [moved, ..._deviceDocs];
+    } else {
+      _contents.remove(id);
+      _metadata.remove(id);
+    }
+    _byIdCache = null;
+    await _replace(
+      twin ?? current,
+      (doc) => doc.copyWith(
+        isFavorite: doc.isFavorite || current.isFavorite,
+        lastOpenedAt: doc.lastOpenedAt ?? current.lastOpenedAt,
+      ),
+    );
+    await _repository.writeIndex(_documents);
+    await _repository.delete(current);
+  }
+
+  /// The file in [deviceCopiesFolder] that already is this SVG: the app was
+  /// reinstalled, the samples were restored or a move was interrupted.
+  Future<SvgDocument?> _sameFileOnDevice(String name, String content) async {
+    for (final doc in List.of(_deviceDocs)) {
+      if (doc.name.toLowerCase() != name.toLowerCase()) continue;
+      if (!doc.folder!.endsWith('/$deviceCopiesFolder')) continue;
+      if (await _device.read(doc.sourcePath!) == content) return doc;
+    }
+    return null;
+  }
+
+  /// Runs [action] alone: a document must not be saved, renamed or deleted
+  /// halfway through its move to the phone's storage.
+  Future<T> _exclusive<T>(Future<T> Function() action) async {
+    while (_busy != null) {
+      await _busy!.future;
+    }
+    final busy = _busy = Completer<void>();
+    try {
+      return await action();
+    } finally {
+      _busy = null;
+      busy.complete();
     }
   }
 
@@ -320,24 +404,6 @@ class LibraryController extends ChangeNotifier {
 
   // --------------------------------------------------------------- library
 
-  /// Adds valid SVG files; invalid ones are reported back by name.
-  Future<ImportReport> importFiles(List<ImportedSvg> files) async {
-    final imported = <SvgDocument>[];
-    final rejected = <String>[];
-    for (final file in files) {
-      if (!validateSvg(file.content).isValid) {
-        rejected.add(file.name);
-        continue;
-      }
-      final document = await _repository.create(_uniqueName(file.name), file.content);
-      _contents[document.id] = file.content;
-      _documents.insert(0, document);
-      imported.add(document);
-    }
-    if (imported.isNotEmpty) await _persist();
-    return (imported: imported, rejected: rejected);
-  }
-
   Future<void> toggleFavorite(SvgDocument document) =>
       _replace(document, (doc) => doc.copyWith(isFavorite: !doc.isFavorite));
 
@@ -346,7 +412,10 @@ class LibraryController extends ChangeNotifier {
 
   /// Renames the document; for a phone file this renames the real file.
   /// Returns null when a phone file could not be renamed (name taken).
-  Future<SvgDocument?> rename(SvgDocument document, String name) async {
+  Future<SvgDocument?> rename(SvgDocument document, String name) =>
+      _exclusive(() => _rename(byId(document.id) ?? document, name));
+
+  Future<SvgDocument?> _rename(SvgDocument document, String name) async {
     final normalized = SvgDocument.normalizeName(name);
     if (normalized == document.name) return document;
     if (document.isOnDevice) {
@@ -360,12 +429,12 @@ class LibraryController extends ChangeNotifier {
     return _replace(document, (doc) => doc.copyWith(name: _uniqueName(normalized)));
   }
 
-  /// Folder of the phone's storage where copies are made.
+  /// Folder of the phone's storage for copies and for the demos.
   static const deviceCopiesFolder = 'SVG Gallery';
 
   /// Makes a copy that can be edited without touching the original. With
   /// access to the phone's files the copy is a new file in
-  /// [deviceCopiesFolder] (so it shows under "On the phone"); without access,
+  /// [deviceCopiesFolder]; without access,
   /// or when that fails, it is a new library document next to the original.
   /// Null when the original could not be read.
   Future<SvgDocument?> duplicate(SvgDocument document) async {
@@ -439,7 +508,10 @@ class LibraryController extends ChangeNotifier {
     return (deleted: deleted, failed: failed);
   }
 
-  Future<bool> _deleteOne(SvgDocument document) async {
+  Future<bool> _deleteOne(SvgDocument document) =>
+      _exclusive(() => _deleteCurrent(byId(document.id) ?? document));
+
+  Future<bool> _deleteCurrent(SvgDocument document) async {
     if (document.isOnDevice) {
       final path = document.sourcePath!;
       if (!await _device.delete(path)) return false;
@@ -461,7 +533,10 @@ class LibraryController extends ChangeNotifier {
   /// Saves edited markup (keeping a backup of the previous version when
   /// [backup] is true) and returns the updated document. For a phone file
   /// this overwrites the original; it throws if the file cannot be written.
-  Future<SvgDocument> save(SvgDocument document, String content, {bool backup = false}) async {
+  Future<SvgDocument> save(SvgDocument document, String content, {bool backup = false}) =>
+      _exclusive(() => _save(document, content, backup: backup));
+
+  Future<SvgDocument> _save(SvgDocument document, String content, {required bool backup}) async {
     final current = byId(document.id) ?? document;
     if (current.isOnDevice) {
       final previous = _contents[current.id];
@@ -492,6 +567,7 @@ class LibraryController extends ChangeNotifier {
     return updated;
   }
 
+  /// Brings the bundled demos back, as files on the phone when access allows.
   Future<void> restoreDemos() async {
     final added = await _repository.restoreDemos(_documents);
     for (final entry in added) {
@@ -499,6 +575,9 @@ class LibraryController extends ChangeNotifier {
     }
     _documents = [for (final entry in added) entry.document, ..._documents];
     notifyListeners();
+    // One already running may be past the step that moves them.
+    await _refresh;
+    await refreshDevice();
   }
 
   Future<({int library, int backups})> usage() => _repository.usage();

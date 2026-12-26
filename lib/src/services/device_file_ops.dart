@@ -3,14 +3,8 @@ import 'dart:io';
 
 import 'device_storage.dart';
 
-/// Files above this size are ignored: they are not icons or illustrations
-/// and would be slow to render.
-const maxDeviceSvgBytes = 5 * 1024 * 1024;
-
 /// Safety net against runaway scans (e.g. a folder full of symlinks).
 const _maxScannedFiles = 20000;
-
-const _headBytes = 1024;
 
 /// Only absolute paths of `.svg` files without `..` segments are ever touched.
 bool isSafeSvgPath(String path) =>
@@ -59,8 +53,8 @@ DeviceSvgEntry? _entryFor(File file, String name, int maxBytes) {
     if (stat.size == 0 || stat.size > maxBytes) return null;
     final handle = file.openSync();
     try {
-      final head = handle.readSync(_headBytes);
-      if (!latin1.decode(head).toLowerCase().contains('<svg')) return null;
+      final head = handle.readSync(deviceSvgHeadBytes);
+      if (!looksLikeSvg(head)) return null;
     } finally {
       handle.closeSync();
     }
@@ -110,9 +104,18 @@ bool writeSvgFile(String path, String content) {
 
 /// Writes a new `.svg` into `[root]/[folder]`, creating the folder, and
 /// returns its path. The name is [name] with `-2`, `-3`... in front of the
-/// extension, the first one not taken, so nothing is ever overwritten. Null
-/// when [folder] or [name] is unsafe or the file could not be saved.
-String? createSvgFile(String root, String folder, String name, String content) {
+/// extension, the first one not taken, so nothing is ever overwritten; with
+/// [keepName] the plain name is tried first. [modified] becomes the file's
+/// date when the storage allows it. Null when [folder] or [name] is unsafe or
+/// the file could not be saved.
+String? createSvgFile(
+  String root,
+  String folder,
+  String name,
+  String content, {
+  bool keepName = false,
+  DateTime? modified,
+}) {
   final clean = name.trim();
   bool unsafe(String part) => part.isEmpty || part.contains('/') || part.startsWith('.');
   if (unsafe(folder) || unsafe(clean) || !clean.toLowerCase().endsWith('.svg')) return null;
@@ -121,9 +124,9 @@ String? createSvgFile(String root, String folder, String name, String content) {
   try {
     directory.createSync(recursive: true);
     var counter = 2;
-    var path = '${directory.path}/$base-$counter.svg';
+    var path = '${directory.path}/${keepName ? base : '$base-${counter++}'}.svg';
     while (FileSystemEntity.typeSync(path, followLinks: false) != FileSystemEntityType.notFound) {
-      path = '${directory.path}/$base-${++counter}.svg';
+      path = '${directory.path}/$base-${counter++}.svg';
     }
     final temp = File('$path.sm-tmp');
     try {
@@ -133,6 +136,13 @@ String? createSvgFile(String root, String folder, String name, String content) {
       if (temp.existsSync()) temp.deleteSync();
       return null;
     }
+    if (modified != null) {
+      try {
+        File(path).setLastModifiedSync(modified);
+      } on FileSystemException {
+        // The file is saved; it only keeps today's date.
+      }
+    }
     return path;
   } on FileSystemException {
     return null;
@@ -140,7 +150,8 @@ String? createSvgFile(String root, String folder, String name, String content) {
 }
 
 /// Renames [path] to [newName] in the same folder; returns the new path, or
-/// null if the name is invalid or already used by another file.
+/// null if the name is invalid or already used by another file. Changing only
+/// upper/lower case works too, although Android's storage ignores case.
 String? renameSvgFile(String path, String newName) {
   if (!isSafeSvgPath(path)) return null;
   final clean = newName.trim();
@@ -152,12 +163,31 @@ String? renameSvgFile(String path, String newName) {
     final source = File(path);
     if (!source.existsSync()) return null;
     if (target == path) return path;
+    if (target.toLowerCase() == path.toLowerCase()) return _renameCase(source, target);
     if (FileSystemEntity.typeSync(target, followLinks: false) != FileSystemEntityType.notFound) {
       return null;
     }
     source.renameSync(target);
     return target;
   } on FileSystemException {
+    return null;
+  }
+}
+
+/// Renames [source] to a [target] that differs only in upper/lower case. Where
+/// case is ignored [target] "exists" (it is the same file) and a direct rename
+/// may do nothing, so it goes through a temporary name.
+String? _renameCase(File source, String target) {
+  final original = source.path;
+  if (source.parent.listSync(followLinks: false).any((entity) => entity.path == target)) {
+    return null;
+  }
+  final temp = source.renameSync('$original.sm-tmp');
+  try {
+    temp.renameSync(target);
+    return target;
+  } on FileSystemException {
+    temp.renameSync(original);
     return null;
   }
 }

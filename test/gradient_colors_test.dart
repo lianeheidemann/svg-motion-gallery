@@ -7,7 +7,7 @@ import 'helpers.dart';
 const _red =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#FF0000"/></svg>';
 
-/// Imports `red.svg`, opens it in the editor, selects the rectangle and opens
+/// Adds `red.svg`, opens it in the editor, selects the rectangle and opens
 /// the Colors tab.
 Future<AppServices> _openColors(
   WidgetTester tester, {
@@ -15,13 +15,9 @@ Future<AppServices> _openColors(
   bool select = true,
 }) async {
   final services = (await tester.runAsync(
-    () => createTestServices(importFiles: [(name: 'red.svg', content: svg)]),
+    () => createTestServices(files: [(name: 'red.svg', content: svg)]),
   ))!;
   await pumpApp(tester, services);
-  await tester.tap(find.text('Importar SVG'));
-  await tester.pumpAndSettle();
-  await tester.pump(const Duration(seconds: 6)); // let the snack bar go
-  await tester.pumpAndSettle();
   await tester.tap(find.text('red.svg'));
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(

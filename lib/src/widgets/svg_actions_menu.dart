@@ -21,8 +21,7 @@ class SvgActionsMenu extends StatelessWidget {
 
   final SvgDocument document;
 
-  /// Defaults to every action. Duplicating a file on the phone copies it into
-  /// the app's library and leaves the file on the phone as it is.
+  /// Defaults to every action.
   final List<SvgAction>? actions;
   final VoidCallback? onDeleted;
   final ValueChanged<SvgDocument>? onDuplicated;

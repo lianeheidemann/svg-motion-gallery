@@ -29,25 +29,6 @@ jobs:
     needs: checks
     uses: ./.github/workflows/android-build.yml
 
-  web:
-    name: Build web preview
-    needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/setup-flutter
-
-      - name: Build
-        run: flutter build web --release --no-web-resources-cdn
-
-      - name: Upload web build
-        uses: actions/upload-artifact@v7
-        with:
-          name: web-preview
-          path: build/web
-
   release:
     name: Publish GitHub Release
     needs: android

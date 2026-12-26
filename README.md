@@ -65,11 +65,11 @@
 
 ## Highlights
 
-- **Real animations**: thumbnails and the viewer run CSS/SMIL (WebView on Android/iOS, iframe on the web), with automatic playback that can be turned off in favor of static previews to reduce processing load.
+- **Real animations**: thumbnails and the viewer run CSS/SMIL (system WebView), with automatic playback that can be turned off in favor of static previews to reduce processing load.
 - **Light and dark SVGs**: detects `prefers-color-scheme`, `light-dark()`, `currentColor` and theme selectors; the viewer shows *App theme*, *Light*, *Dark* or *Side by side*.
 - **Full editor** with undo/redo: nine tabs (see [The editor](#the-editor)) for layers, transform, window, alignment, colors, animation, shapes, text and code with highlighting and live validation.
 - **Gradients**: paint a layer with a linear or radial gradient, edit it stop by stop (color, opacity, position, angle) and, when several layers are selected, choose between one gradient on each shape or one continuous gradient across the whole selection.
-- **SVGs on the phone (Android)**: asks for file access, lists every `.svg` on the device (a file just downloaded shows at the top of *All*) and lets you edit, rename, duplicate, share and delete them, several at once included.
+- **Every SVG on the phone**: asks for file access, lists every `.svg` on the device (a file just downloaded shows at the top of *All*) and lets you edit, rename, duplicate, share and delete them, several at once included.
 - **Slider settings** across the app, including the **interface size** (50% to 120%, default 80%).
 - **Light/dark theme and Portuguese/English** switched with buttons on the home screen; all texts come from ARB files.
 
@@ -103,7 +103,7 @@ design_system     svg_view ─────▶ svg_core
 | Module | Responsibility |
 |---|---|
 | `packages/svg_core` | Pure Dart: validation, metadata, theme resolution, sanitizing, immutable edits (`String → String`, gradients and geometry included) and history. |
-| `packages/svg_view` | `SvgView` and playback control (WebView, iframe or `flutter_svg`). |
+| `packages/svg_view` | `SvgView` and playback control (WebView or `flutter_svg`). |
 | `packages/design_system` | Tokens, themes, `UiScale` and reusable widgets. |
 | `lib/` | Screens (`gallery`, `viewer`, `editor`, `settings`), `ChangeNotifier` state, data, services and i18n. |
 
@@ -113,8 +113,7 @@ Requires Flutter **3.47.5**, the same version as CI.
 
 ```bash
 flutter pub get
-flutter run              # Android or iOS
-flutter run -d chrome    # web preview
+flutter run              # on an Android device or emulator
 ./tool/check.sh          # formatting, analysis and all tests (what CI runs)
 ```
 
@@ -127,17 +126,18 @@ The samples are copied to the gallery **on first launch** or via *Settings → R
 ## File permission (Android)
 
 - **Android 11+**: the app opens the system "All files access" screen, where you turn the switch on. **Android 10 or earlier**: regular storage permission.
-- Hidden folders and `Android/data` are left out. This feature does not exist on iOS or the web.
-- Deleting is permanent and always asks for confirmation. Phone SVGs never enter the gallery index: the file is the source of truth.
-- *Duplicate* makes a copy that can be edited without touching the original: a new file in the **`SVG Gallery`** folder of the phone's storage (`name-2.svg`, `name-3.svg`…), listed under *On the phone*. Without file access the copy stays in the app's library instead.
-- In *All*, a phone file newer than a library document is listed before it, so a file just downloaded is at the top.
+- Hidden folders and `Android/data` are left out.
+- The file is the source of truth: renaming, editing or deleting in the app changes the real file. Deleting is permanent and always asks for confirmation.
+- The samples (and files imported with older versions) become real files in the **`SVG Gallery`** folder as soon as access is allowed. Until then they stay inside the app. They remain on the phone if the app is uninstalled.
+- *Duplicate* makes a copy that can be edited without touching the original: a new file in the **`SVG Gallery`** folder of the phone's storage (`name-2.svg`, `name-3.svg`…). Without file access the copy stays in the app's library instead.
+- *All* lists the newest files first, so a file just downloaded is at the top.
 - The Play Store restricts this permission; it only matters if you publish there.
 
 ## Continuous integration
 
 | Workflow | Purpose |
 |---|---|
-| `ci.yml` | On every push and PR: checks, APK and web preview as artifacts. With **release** ticked in *Run workflow*, it publishes the Release. |
+| `ci.yml` | On every push and PR: checks and the APK as an artifact. With **release** ticked in *Run workflow*, it publishes the Release. |
 | `release.yml` | *Actions → Release → Run workflow*: optional checks, APK and publishing as `v<version>-build<n>`, with an optional `notes` text (Markdown or HTML, e.g. an image) as the release description. Only listed once the file is on the default branch. |
 | `checks.yml`, `android-build.yml` | Reusable parts. |
 
@@ -149,7 +149,7 @@ Dependabot updates packages and actions weekly.
 - Editing `path` nodes and opening files through Android's "Share/Open with" do not exist yet.
 - Gradients: the center and radius of a radial gradient, `spreadMethod` and `gradientTransform` are kept but not editable. The continuous mode works from the markup (shape and path boxes, transforms, editor groups), so it ignores stroke width, text metrics and animations.
 - The release APK uses the debug key; for a store, set up a keystore.
-- CI does not build iOS.
+- Android only: there are no iOS or web versions.
 
 ## Other Previews
 

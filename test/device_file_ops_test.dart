@@ -36,6 +36,21 @@ void main() {
       );
     });
 
+    test('keeps the plain name and the date when asked and free', () {
+      String? create() => createSvgFile(
+        root.path,
+        'SVG Gallery',
+        'a.svg',
+        _svg,
+        keepName: true,
+        modified: DateTime(2021, 5, 4),
+      );
+      expect(create(), '${root.path}/SVG Gallery/a.svg');
+      expect(File('${root.path}/SVG Gallery/a.svg').lastModifiedSync(), DateTime(2021, 5, 4));
+      expect(create(), '${root.path}/SVG Gallery/a-2.svg');
+      expect(create(), '${root.path}/SVG Gallery/a-3.svg');
+    });
+
     test('refuses unsafe folders and names', () {
       expect(createSvgFile(root.path, '..', 'a.svg', _svg), isNull);
       expect(createSvgFile(root.path, 'a/b', 'a.svg', _svg), isNull);
@@ -129,6 +144,17 @@ void main() {
       expect(renamed, '${root.path}/Download/b.svg');
       expect(File(renamed!).existsSync(), isTrue);
       expect(file.existsSync(), isFalse);
+    });
+
+    test('changes only upper and lower case', () {
+      final file = write('photo.svg', _svg);
+      expect(renameSvgFile(file.path, 'Photo.svg'), '${root.path}/Photo.svg');
+      expect(root.listSync().map((e) => e.path), ['${root.path}/Photo.svg']);
+
+      // Where case matters, the other spelling can be another file.
+      write('PHOTO.svg', '<svg id="other"/>');
+      expect(renameSvgFile('${root.path}/Photo.svg', 'PHOTO.svg'), isNull);
+      expect(File('${root.path}/PHOTO.svg').readAsStringSync(), '<svg id="other"/>');
     });
 
     test('never overwrites another file or accepts odd names', () {

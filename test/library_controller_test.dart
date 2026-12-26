@@ -45,17 +45,6 @@ void main() {
     expect(library.visible.single.name, 'wave.svg');
   });
 
-  test('imports valid files with unique names and reports invalid ones', () async {
-    final report = await library.importFiles([
-      (name: 'wave.svg', content: _valid),
-      (name: 'broken.svg', content: '<svg><g></svg>'),
-      (name: 'logo', content: _valid),
-    ]);
-    expect(report.rejected, ['broken.svg']);
-    expect(report.imported.map((d) => d.name), ['wave-2.svg', 'logo.svg']);
-    expect(library.documents.first.name, 'logo.svg');
-  });
-
   test('renames, duplicates and deletes', () async {
     final wave = library.documents.firstWhere((d) => d.name == 'wave.svg');
     final renamed = await library.rename(wave, 'ocean');
@@ -89,9 +78,9 @@ void main() {
   });
 
   test('restores the demos next to existing files', () async {
-    await library.importFiles([(name: 'mine.svg', content: _valid)]);
+    await library.rename(library.documents.first, 'mine.svg');
     await library.restoreDemos();
-    expect(library.documents, hasLength(bundledDemos().length * 2 + 1));
+    expect(library.documents, hasLength(bundledDemos().length * 2));
     expect(library.documents.where((d) => d.name == 'mine.svg'), hasLength(1));
   });
 }

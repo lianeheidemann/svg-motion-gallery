@@ -15,8 +15,7 @@ import 'access_banner.dart';
 import 'svg_card.dart';
 
 /// Home screen: filters, search, the animated grid, the theme and language
-/// toggles, the import button and — where the platform allows it — every
-/// `.svg` found on the phone, with multi-select delete.
+/// toggles and every `.svg` found on the phone, with multi-select delete.
 class GalleryScreen extends StatefulWidget {
   const GalleryScreen({super.key});
 
@@ -119,20 +118,6 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
     }
   }
 
-  Future<void> _import() async {
-    final services = AppScope.of(context);
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    final files = await services.importer.pick();
-    if (files.isEmpty) return;
-    final report = await services.library.importFiles(files);
-    final parts = [
-      if (report.imported.isNotEmpty) l10n.importedCount(report.imported.length),
-      if (report.rejected.isNotEmpty) l10n.importRejected(report.rejected.join(', ')),
-    ];
-    messenger.showSnackBar(SnackBar(content: Text(parts.join('\n'))));
-  }
-
   void _open(List<String> ids, int index) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -219,13 +204,6 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
       },
       child: Scaffold(
         appBar: _selecting ? _selectionBar(l10n) : _mainBar(l10n),
-        floatingActionButton: _selecting
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: _import,
-                icon: const Icon(Icons.file_upload_outlined),
-                label: Text(l10n.importSvg),
-              ),
         body: ListenableBuilder(
           listenable: library,
           builder: (context, _) => Column(
@@ -249,7 +227,6 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
                 onSelected: library.setFilter,
                 options: [
                   ChipOption(GalleryFilter.all, l10n.filterAll),
-                  if (library.supportsDevice) ChipOption(GalleryFilter.device, l10n.filterDevice),
                   ChipOption(GalleryFilter.favorites, l10n.filterFavorites),
                   ChipOption(GalleryFilter.recent, l10n.filterRecent),
                   ChipOption(GalleryFilter.adaptive, l10n.filterAdaptive),
@@ -366,7 +343,7 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
     final grid = GridView.builder(
       controller: _grid,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 200,
         mainAxisSpacing: 12,
@@ -425,27 +402,25 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
         title: l10n.emptyAdaptiveTitle,
         message: l10n.emptyAdaptiveMessage,
       ),
-      GalleryFilter.device =>
-        library.deviceAccess == DeviceAccess.denied
-            ? EmptyState(
-                icon: Icons.sd_storage_outlined,
-                title: l10n.emptyDeviceTitle,
-                message: l10n.emptyDeviceDeniedMessage,
-                action: FilledButton(
-                  onPressed: library.requestDeviceAccess,
-                  child: Text(l10n.deviceAllow),
-                ),
-              )
-            : EmptyState(
-                icon: Icons.sd_storage_outlined,
-                title: l10n.emptyDeviceTitle,
-                message: l10n.emptyDeviceMessage,
-              ),
-      GalleryFilter.all => EmptyState(
-        icon: Icons.collections_outlined,
-        title: l10n.emptyLibraryTitle,
-        message: l10n.emptyLibraryMessage,
-      ),
+      GalleryFilter.all => switch (library.deviceAccess) {
+        DeviceAccess.denied => EmptyState(
+          icon: Icons.sd_storage_outlined,
+          title: l10n.emptyLibraryTitle,
+          message: l10n.emptyDeviceDeniedMessage,
+          action: FilledButton(
+            onPressed: library.requestDeviceAccess,
+            child: Text(l10n.deviceAllow),
+          ),
+        ),
+        _ => EmptyState(
+          icon: Icons.collections_outlined,
+          title: l10n.emptyLibraryTitle,
+          message: l10n.emptyLibraryMessage,
+          action: library.supportsDevice
+              ? FilledButton(onPressed: library.refreshDevice, child: Text(l10n.deviceSearchAgain))
+              : null,
+        ),
+      },
     };
   }
 }

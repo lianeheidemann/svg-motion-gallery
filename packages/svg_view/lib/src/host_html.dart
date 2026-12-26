@@ -1,6 +1,6 @@
 import 'package:svg_core/svg_core.dart';
 
-/// Builds the HTML page that hosts an SVG inside a WebView or an iframe.
+/// Builds the HTML page that hosts an SVG inside a WebView.
 ///
 /// Inline SVG stylesheets can target the host page (`:root` matches
 /// `<html>`), so the page's color scheme and transparent background are
@@ -10,20 +10,15 @@ import 'package:svg_core/svg_core.dart';
 /// With [bridge] enabled the page exposes `window.__sm` (setSvg, play, pause,
 /// seek, restart, select) and reports `{t: seconds, p: paused, b: box}` every
 /// 200 ms (`b` is the selected element's box as fractions of the page, or
-/// null) through
-/// the `SmBridge` JavaScript channel (mobile) or `postMessage` (web, tagged
-/// with [viewId]).
+/// null) through the `SmBridge` JavaScript channel.
 String buildHostHtml({
   required String svg,
   required SvgColorScheme scheme,
   bool bridge = false,
   bool autoplay = true,
   bool interactive = false,
-  String viewId = '',
 }) {
-  final script = bridge
-      ? '<script>${_bridgeScript(autoplay: autoplay, viewId: viewId)}</script>'
-      : '';
+  final script = bridge ? '<script>${_bridgeScript(autoplay: autoplay)}</script>' : '';
   final pausedCss = !bridge && !autoplay ? '*{animation-play-state:paused!important}' : '';
   return '''<!doctype html>
 <html><head><meta charset="utf-8">
@@ -39,17 +34,14 @@ $pausedCss
 <body><div id="stage">$svg</div>$script</body></html>''';
 }
 
-String _bridgeScript({required bool autoplay, required String viewId}) =>
+String _bridgeScript({required bool autoplay}) =>
     '''
 (function(){
   var paused = ${autoplay ? 'false' : 'true'};
   function root(){ return document.querySelector('#stage>svg'); }
   function anims(){ return document.getAnimations ? document.getAnimations() : []; }
   function post(message){
-    try {
-      if (window.SmBridge) { SmBridge.postMessage(JSON.stringify(message)); }
-      else if (window.parent !== window) { window.parent.postMessage({smId: '$viewId', sm: message}, '*'); }
-    } catch (e) {}
+    try { SmBridge.postMessage(JSON.stringify(message)); } catch (e) {}
   }
   function time(){
     var s = root();
@@ -201,10 +193,6 @@ String _bridgeScript({required bool autoplay, required String viewId}) =>
     restart: function(){ api.seek(0); api.play(); }
   };
   window.__sm = api;
-  window.addEventListener('message', function(e){
-    var d = e.data;
-    if (d && d.smCall && api[d.smCall]) api[d.smCall].apply(null, d.args || []);
-  });
   applyPause();
   // Starting paused means the first frame, however long loading took.
   window.addEventListener('load', function(){ if (paused) api.seek(0); applyPause(); });

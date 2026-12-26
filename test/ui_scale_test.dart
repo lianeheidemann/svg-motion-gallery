@@ -133,14 +133,6 @@ void main() {
         );
       }
       await pumpApp(tester, await _services(tester, phone: phone));
-      final chip = find.ancestor(
-        of: find.text('No celular', skipOffstage: false),
-        matching: find.byType(ChoiceChip, skipOffstage: false),
-      );
-      await tester.ensureVisible(chip);
-      await tester.pumpAndSettle();
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
 
       final first = find.byType(SvgCard).first;
       final top = tester.getTopLeft(first).dy;

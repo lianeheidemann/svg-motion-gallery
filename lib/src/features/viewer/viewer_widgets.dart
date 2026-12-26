@@ -6,28 +6,25 @@ import 'package:svg_view/svg_view.dart';
 
 import '../../data/svg_document.dart';
 import '../../l10n/l10n.dart';
+import '../../widgets/svg_actions_menu.dart';
 import '../../widgets/svg_preview.dart';
 
 /// Which variant of an adaptive SVG the viewer shows.
 enum VariantMode { auto, light, dark, sideBySide }
 
-/// Play/pause, position slider, restart, slideshow and fullscreen controls.
+/// Play/pause, position slider, restart and fullscreen controls.
 class PlaybackBar extends StatefulWidget {
   const PlaybackBar({
     super.key,
     required this.controller,
     required this.animated,
-    required this.slideshowOn,
-    required this.onToggleSlideshow,
     required this.onFullscreen,
   });
 
   final SvgPlaybackController controller;
 
-  /// False for static SVGs: only slideshow and fullscreen are shown.
+  /// False for static SVGs: only fullscreen is shown.
   final bool animated;
-  final bool slideshowOn;
-  final VoidCallback onToggleSlideshow;
   final VoidCallback onFullscreen;
 
   @override
@@ -139,17 +136,6 @@ class _PlaybackBarState extends State<PlaybackBar> with SingleTickerProviderStat
                     ),
                   ),
                 ),
-              IconButton(
-                key: const Key('slideshow'),
-                tooltip: widget.slideshowOn ? l10n.slideshowStop : l10n.slideshowStart,
-                isSelected: widget.slideshowOn,
-                onPressed: widget.onToggleSlideshow,
-                icon: const Icon(Icons.slideshow_outlined),
-                selectedIcon: Icon(
-                  Icons.slideshow_rounded,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
               IconButton(
                 tooltip: l10n.fullscreen,
                 onPressed: widget.onFullscreen,
@@ -276,6 +262,16 @@ class FileInfoCard extends StatelessWidget {
             (l10n.infoModified, l10n.dateTime(document.modifiedAt)),
             if (document.folder != null) (l10n.infoLocation, document.folder!),
           ],
+          actions: {
+            0: IconButton(
+              key: const Key('rename-svg'),
+              tooltip: l10n.renameTitle,
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              onPressed: () => runSvgAction(context, SvgAction.rename, document),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          },
         ),
       ],
     );

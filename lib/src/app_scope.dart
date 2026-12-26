@@ -6,16 +6,10 @@ import 'state/settings_controller.dart';
 
 /// Everything screens depend on, created once in `main` (or in a test).
 class AppServices {
-  const AppServices({
-    required this.settings,
-    required this.library,
-    required this.importer,
-    required this.sharer,
-  });
+  const AppServices({required this.settings, required this.library, required this.sharer});
 
   final SettingsController settings;
   final LibraryController library;
-  final SvgImporter importer;
   final SvgSharer sharer;
 }
 

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// Persistence of the library index and SVG markup. Implementations:
-/// files on Android/iOS, shared_preferences on the web, memory in tests.
+/// files on Android, memory in tests.
 abstract interface class SvgStorage {
   /// The saved index, or null on first launch.
   Future<List<Object?>?> readIndex();

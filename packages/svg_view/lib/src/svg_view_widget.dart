@@ -9,7 +9,7 @@ import 'render_pipeline.dart';
 
 /// How an [SvgView] renders.
 enum SvgRenderMode {
-  /// Live renderer (WebView/iframe) with CSS/SMIL animation when available,
+  /// Live renderer (WebView) with CSS/SMIL animation when available,
   /// otherwise the static fallback.
   live,
 
