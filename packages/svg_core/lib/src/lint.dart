@@ -1,5 +1,7 @@
+import 'colors.dart';
 import 'highlighter.dart';
 import 'validation.dart';
+import 'xml_support.dart';
 
 /// Attributes that hold a color.
 const _colorAttributes = {'fill', 'stroke', 'stop-color', 'flood-color', 'lighting-color', 'color'};
@@ -28,34 +30,21 @@ const _numberAttributes = {
   'stop-opacity',
 };
 
-/// CSS color names.
-const _namedColors = {
-  'aliceblue', 'antiquewhite', 'aqua', 'aquamarine', 'azure', 'beige', 'bisque', 'black',
-  'blanchedalmond', 'blue', 'blueviolet', 'brown', 'burlywood', 'cadetblue', 'chartreuse',
-  'chocolate', 'coral', 'cornflowerblue', 'cornsilk', 'crimson', 'cyan', 'darkblue', 'darkcyan',
-  'darkgoldenrod', 'darkgray', 'darkgreen', 'darkgrey', 'darkkhaki', 'darkmagenta',
-  'darkolivegreen', 'darkorange', 'darkorchid', 'darkred', 'darksalmon', 'darkseagreen',
-  'darkslateblue', 'darkslategray', 'darkslategrey', 'darkturquoise', 'darkviolet', 'deeppink',
-  'deepskyblue', 'dimgray', 'dimgrey', 'dodgerblue', 'firebrick', 'floralwhite', 'forestgreen',
-  'fuchsia', 'gainsboro', 'ghostwhite', 'gold', 'goldenrod', 'gray', 'green', 'greenyellow',
-  'grey', 'honeydew', 'hotpink', 'indianred', 'indigo', 'ivory', 'khaki', 'lavender',
-  'lavenderblush', 'lawngreen', 'lemonchiffon', 'lightblue', 'lightcoral', 'lightcyan',
-  'lightgoldenrodyellow', 'lightgray', 'lightgreen', 'lightgrey', 'lightpink', 'lightsalmon',
-  'lightseagreen', 'lightskyblue', 'lightslategray', 'lightslategrey', 'lightsteelblue',
-  'lightyellow', 'lime', 'limegreen', 'linen', 'magenta', 'maroon', 'mediumaquamarine',
-  'mediumblue', 'mediumorchid', 'mediumpurple', 'mediumseagreen', 'mediumslateblue',
-  'mediumspringgreen', 'mediumturquoise', 'mediumvioletred', 'midnightblue', 'mintcream',
-  'mistyrose', 'moccasin', 'navajowhite', 'navy', 'oldlace', 'olive', 'olivedrab', 'orange',
-  'orangered', 'orchid', 'palegoldenrod', 'palegreen', 'paleturquoise', 'palevioletred',
-  'papayawhip', 'peachpuff', 'peru', 'pink', 'plum', 'powderblue', 'purple', 'rebeccapurple',
-  'red', 'rosybrown', 'royalblue', 'saddlebrown', 'salmon', 'sandybrown', 'seagreen', 'seashell',
-  'sienna', 'silver', 'skyblue', 'slateblue', 'slategray', 'slategrey', 'snow', 'springgreen',
-  'steelblue', 'tan', 'teal', 'thistle', 'tomato', 'turquoise', 'violet', 'wheat', 'white',
-  'whitesmoke', 'yellow', 'yellowgreen',
-  // Keywords.
-  'none', 'transparent', 'currentcolor', 'inherit', 'initial', 'unset', 'revert',
-  'context-fill', 'context-stroke',
+/// Words that are valid paints without being color names.
+const _paintKeywords = {
+  'none',
+  'transparent',
+  'currentcolor',
+  'inherit',
+  'initial',
+  'unset',
+  'revert',
+  'context-fill',
+  'context-stroke',
 };
+
+/// What `fill` says on an animation: whether its last frame stays.
+const _animationFills = {'freeze', 'remove'};
 
 final _hex = RegExp(r'^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$', caseSensitive: false);
 final _number = RegExp(
@@ -79,7 +68,8 @@ bool _isColor(String value) {
   final v = value.trim();
   if (v.isEmpty || v.contains('(') || v.contains('&')) return true;
   if (v.startsWith('#')) return _hex.hasMatch(v);
-  return _namedColors.contains(v.toLowerCase());
+  final name = v.toLowerCase();
+  return SvgColorValue.named.containsKey(name) || _paintKeywords.contains(name);
 }
 
 /// Whether [value] is a number, a length, or a list of them.
@@ -116,9 +106,14 @@ List<SvgIssue> lintSvgValues(String source, {int limit = 50}) {
     scanned = offset;
   }
 
+  var tag = '';
   String? attribute;
   for (var i = 0; i < tokens.length && issues.length < limit; i++) {
     final token = tokens[i];
+    if (token.type == SvgTokenType.tag) {
+      tag = source.substring(token.start, token.end);
+      continue;
+    }
     if (token.type == SvgTokenType.attribute) {
       attribute = source.substring(token.start, token.end).toLowerCase();
       continue;
@@ -135,6 +130,9 @@ List<SvgIssue> lintSvgValues(String source, {int limit = 50}) {
     // An unterminated value is the XML error's business.
     if (raw.length < 2 || raw[raw.length - 1] != quote) continue;
     final value = raw.substring(1, raw.length - 1);
+    if (name == 'fill' && smilTags.contains(tag) && _animationFills.contains(value.trim())) {
+      continue;
+    }
     final argb = isColor && _argbLike.hasMatch(value.trim());
     if (!argb && (isColor ? _isColor(value) : _isNumeric(value))) continue;
 

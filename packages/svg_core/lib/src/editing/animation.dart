@@ -70,13 +70,7 @@ class SvgAnimationEdit {
         for (final name in _timingAttributes) {
           final raw = element.getAttribute(name);
           if (raw == null) continue;
-          final scaled = raw
-              .split(';')
-              .map((part) {
-                final seconds = parseClockValue(part);
-                return seconds == null ? part : formatClockValue(seconds * scale);
-              })
-              .join(';');
+          final scaled = raw.split(';').map((part) => scaleClockValue(part, scale)).join(';');
           element.setAttribute(name, scaled);
         }
       }
@@ -307,6 +301,18 @@ class SvgAnimationEdit {
     final style = _wrapperAt(svg, path)?.getAttribute('style') ?? '';
     final match = RegExp('$_intensityProperty\\s*:\\s*([0-9.]+)').firstMatch(style);
     return double.tryParse(match?.group(1) ?? '') ?? 1;
+  }
+
+  /// How long one cycle of the motion on the layer at [path] lasts, in
+  /// seconds; null when it has none.
+  static double? secondsAt(String svg, ElementPath path) {
+    final style = _wrapperAt(svg, path)?.getAttribute('style') ?? '';
+    double? seconds;
+    mapDeclarations(style, (property, value) {
+      if (property == 'animation') seconds = cssTimes(value).firstOrNull;
+      return value;
+    });
+    return seconds;
   }
 
   /// The animation wrappers of the layer [element] belongs to, outermost

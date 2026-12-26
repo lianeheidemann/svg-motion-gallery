@@ -135,6 +135,59 @@ String removeAtRules(String css, String name) {
   return buffer.toString();
 }
 
+/// Media queries every screen of the app meets; the others (paper, a size, a
+/// theme, reduced motion) only apply sometimes.
+final _alwaysMet = RegExp(
+  r'^\s*(?:(?:only\s+)?(?:screen|all)|\(\s*prefers-reduced-motion\s*:\s*no-preference\s*\))\s*$',
+  caseSensitive: false,
+);
+
+/// The rules of [css] that always apply: without comments, statements such as
+/// `@import ...;` and the at-rules that only apply sometimes.
+String plainRules(String css) {
+  final plain = stripComments(css);
+  if (!plain.contains('@')) return plain;
+  final out = StringBuffer();
+  var last = 0;
+  for (final rule in findAtRules(plain, 'media')) {
+    out.write(plain.substring(last, rule.start));
+    if (_alwaysMet.hasMatch(rule.prelude)) {
+      out.write(plain.substring(rule.blockStart + 1, rule.blockEnd));
+    }
+    last = rule.blockEnd + 1;
+  }
+  out.write(plain.substring(last));
+  return _removeAtStatements(
+    removeAtRules(out.toString(), '(?:supports|container|keyframes|font-face|page)'),
+  );
+}
+
+/// [css] without its comments (what looks like one inside a string stays).
+String stripComments(String css) {
+  if (!css.contains('/*')) return css;
+  final out = StringBuffer();
+  var i = 0;
+  while (i < css.length) {
+    final skipped = _skipOpaque(css, i);
+    if (skipped == -1) {
+      out.write(css[i++]);
+    } else {
+      if (css[i] != '/') out.write(css.substring(i, skipped));
+      i = skipped;
+    }
+  }
+  return out.toString();
+}
+
+String _removeAtStatements(String css) {
+  if (!css.contains('@')) return css;
+  final kept = [
+    for (final piece in splitTopLevel(css, ';'))
+      piece.trimLeft().startsWith('@') && !piece.contains('{') ? null : piece,
+  ];
+  return kept.nonNulls.join(';');
+}
+
 /// Calls [transform] with the contents of every innermost `{ ... }` block,
 /// i.e. every declaration list of a stylesheet, and splices the result back.
 String mapDeclarationBlocks(String css, String Function(String block) transform) {
@@ -205,12 +258,12 @@ String mapDeclarations(String block, String? Function(String property, String va
   final output = <String>[];
   var changed = false;
   for (final piece in pieces) {
-    final colon = piece.indexOf(':');
+    final colon = _indexOfTopLevel(piece, ':', 0);
     if (colon == -1 || piece.trim().isEmpty) {
       output.add(piece);
       continue;
     }
-    final property = piece.substring(0, colon).trim().toLowerCase();
+    final property = stripComments(piece.substring(0, colon)).trim().toLowerCase();
     final value = piece.substring(colon + 1);
     final next = transform(property, value);
     if (next == null) {
@@ -280,7 +333,7 @@ int _matchingParen(String text, int open) {
   return -1;
 }
 
-final _timeToken = RegExp(r'(?<![\w.#-])(\d*\.?\d+)(ms|s)(?![\w-])', caseSensitive: false);
+final _timeToken = RegExp(r'(?<![\w.#-])(-?\d*\.?\d+)(ms|s)(?![\w-])', caseSensitive: false);
 
 /// All CSS time values (`2s`, `150ms`) in [value], converted to seconds.
 Iterable<double> cssTimes(String value) sync* {

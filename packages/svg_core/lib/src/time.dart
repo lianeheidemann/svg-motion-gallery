@@ -31,3 +31,19 @@ String formatClockValue(double seconds) {
   text = text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
   return '${text}s';
 }
+
+final _offset = RegExp(r'^(.*?)([+-]?)(\s*)([\d.:]+\s*(?:h|min|s|ms)?)(\s*)$');
+
+/// Multiplies the time in a SMIL `dur`, `begin` or `end` value by [factor]:
+/// a plain time (`2s`), a negative one (`-1s`) or the offset from an event or
+/// another animation (`a.end+1s`). A value without a time stays as it is.
+String scaleClockValue(String value, double factor) {
+  final match = _offset.firstMatch(value);
+  final seconds = parseClockValue(match?.group(4));
+  if (match == null || seconds == null) return value;
+  final before = match.group(1)!;
+  final sign = match.group(2)!;
+  // Digits at the end of a name (`click2`) are not a time.
+  if (before.trim().isNotEmpty && sign.isEmpty) return value;
+  return '$before$sign${match.group(3)}${formatClockValue(seconds * factor)}${match.group(5)}';
+}

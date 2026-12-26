@@ -64,13 +64,9 @@ class SvgCssInliner {
     final rules = <_Rule>[];
     var order = 0;
     for (final style in styles) {
-      var css = styleText(style);
-      for (final atRule in const ['media', 'keyframes', 'font-face', 'supports', 'import']) {
-        css = removeAtRules(css, atRule);
-      }
-      css = css.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+      final css = plainRules(styleText(style));
       for (final match in RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(css)) {
-        final declarations = _declarations(match.group(2)!);
+        final declarations = _Declarations.parse(match.group(2)!);
         if (declarations.isEmpty) continue;
         for (final raw in match.group(1)!.split(',')) {
           final selector = _Selector.tryParse(raw.trim());
@@ -85,41 +81,66 @@ class SvgCssInliner {
     });
 
     for (final element in [root, ...root.descendantElements]) {
-      final computed = <String, String>{};
-      for (final rule in rules) {
-        if (rule.selector.matches(element)) computed.addAll(rule.declarations);
-      }
+      final matching = [
+        for (final rule in rules)
+          if (rule.selector.matches(element)) rule.declarations,
+      ];
       final style = element.getAttribute('style');
-      computed.addAll(_declarations(style ?? ''));
+      final own = _Declarations.parse(style ?? '');
+      // `!important` wins over everything, whatever its selector.
+      final computed = <String, String>{
+        for (final declarations in matching) ...declarations.normal,
+        ...own.normal,
+        for (final declarations in matching) ...declarations.important,
+        ...own.important,
+      };
       computed.forEach(element.setAttribute);
-      // flutter_svg reads `style` too, and `none !important` is not `none`.
-      if (style != null && style.contains('!important')) {
-        element.setAttribute('style', style.replaceAll(RegExp(r'\s*!\s*important'), ''));
+      // flutter_svg reads `style` too, and there it would win: what was worked
+      // out above is all in the attributes.
+      if (style != null) {
+        final rest = mapDeclarations(
+          style,
+          (property, value) => _presentationProperties.contains(property) ? null : value,
+        );
+        element.setAttribute('style', rest.trim().isEmpty ? null : rest);
       }
     }
     return document.toXmlString();
   }
+}
 
-  static Map<String, String> _declarations(String block) {
-    final result = <String, String>{};
+/// The presentation properties of a declaration list.
+class _Declarations {
+  _Declarations(this.normal, this.important);
+
+  factory _Declarations.parse(String block) {
+    final normal = <String, String>{};
+    final important = <String, String>{};
     mapDeclarations(block, (property, value) {
-      final trimmed = value.replaceAll(RegExp(r'\s*!important\s*$'), '').trim();
+      final clean = value.replaceAll(_important, '').trim();
       if (_presentationProperties.contains(property) &&
-          trimmed.isNotEmpty &&
-          !trimmed.contains('var(')) {
-        result[property] = trimmed;
+          clean.isNotEmpty &&
+          !clean.contains('var(')) {
+        (_important.hasMatch(value) ? important : normal)[property] = clean;
       }
       return value;
     });
-    return result;
+    return _Declarations(normal, important);
   }
+
+  static final _important = RegExp(r'\s*!\s*important\s*$', caseSensitive: false);
+
+  final Map<String, String> normal;
+  final Map<String, String> important;
+
+  bool get isEmpty => normal.isEmpty && important.isEmpty;
 }
 
 class _Rule {
   _Rule(this.selector, this.declarations, this.order);
 
   final _Selector selector;
-  final Map<String, String> declarations;
+  final _Declarations declarations;
   final int order;
 }
 

@@ -54,7 +54,7 @@ class SvgGeometry {
       case 'path':
         return pathBounds(element.getAttribute('d') ?? '');
       case 'text':
-        final size = double.tryParse(element.getAttribute('font-size') ?? '') ?? 16;
+        final size = parseLength(element.getAttribute('font-size')) ?? 16;
         final width = element.innerText.trim().length * size * 0.6;
         final x = _n(element, 'x');
         final y = _n(element, 'y');
@@ -63,7 +63,9 @@ class SvgGeometry {
           'end' => x - width,
           _ => x,
         };
-        return SvgBounds(left, y - size, left + width, y + size * 0.2);
+        final middle = element.getAttribute('dominant-baseline') == 'middle';
+        final top = middle ? y - size * 0.6 : y - size;
+        return SvgBounds(left, top, left + width, top + size * 1.2);
     }
     return null;
   }

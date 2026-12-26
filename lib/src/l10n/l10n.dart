@@ -207,7 +207,7 @@ extension AppLocalizationsFormat on AppLocalizations {
       'use' => tagUse,
       _ => '<${layer.tag}>',
     };
-    final detail = layer.text ?? (layer.id == null ? null : '#${layer.id}');
+    final detail = layer.shortText ?? (layer.id == null ? null : '#${layer.id}');
     return detail == null ? tag : '$tag · $detail';
   }
 }

@@ -2,6 +2,7 @@ import 'package:xml/xml.dart';
 
 import '../css.dart';
 import '../xml_support.dart';
+import 'copy_ids.dart';
 import 'element_path.dart';
 import 'layer_tree.dart';
 
@@ -26,8 +27,15 @@ class SvgLayer {
   /// Name the user gave the layer (`data-name`), or null for the default.
   final String? name;
 
-  /// Text content for `<text>` elements (trimmed, first 24 characters).
+  /// Text content for `<text>` elements (trimmed).
   final String? text;
+
+  /// [text] cut to fit a list.
+  String? get shortText {
+    final text = this.text;
+    return text == null || text.length <= 24 ? text : '${text.substring(0, 24)}…';
+  }
+
   final int depth;
   final bool visible;
 
@@ -61,9 +69,7 @@ class SvgLayers {
       tag: element.localName,
       id: element.getAttribute('id'),
       name: _nameOf(element),
-      text: text == null || text.isEmpty
-          ? null
-          : (text.length > 24 ? '${text.substring(0, 24)}…' : text),
+      text: text == null || text.isEmpty ? null : text,
       depth: slot.depth,
       visible: ![...slot.wrappers, element].any(_isHidden),
       isEditorGroup: isEditorGroup(element),
@@ -148,20 +154,18 @@ class SvgLayers {
       SvgEditResult(_edit(svg, path, (element) => element.remove(), whole: true));
 
   /// Inserts a copy right after the layer (with its editor groups) and
-  /// selects the copy. `id`s in the copy are suffixed so they stay unique.
+  /// selects the copy. Its `id`s get a suffix so they stay unique; what
+  /// points at them inside it, and the CSS that uses them, follows.
   static SvgEditResult duplicate(String svg, ElementPath path) {
     final document = tryParseSvg(svg);
     final found = document == null || path.isRoot ? null : path.resolve(document.rootElement);
     if (found == null) return SvgEditResult(svg, selection: path);
     final element = chainTop(found);
     final copy = element.copy();
-    for (final node in [copy, ...copy.descendantElements]) {
-      final id = node.getAttribute('id');
-      if (id != null) node.setAttribute('id', '$id-copy');
-    }
+    separateCopy(document!.rootElement, copy);
     final siblings = element.parent!.children;
     siblings.insert(siblings.indexOf(element) + 1, copy);
-    return SvgEditResult(document!.toXmlString(), selection: ElementPath.of(copy));
+    return SvgEditResult(document.toXmlString(), selection: ElementPath.of(copy));
   }
 
   /// Moves the element one step towards the front (painted later).
@@ -188,7 +192,6 @@ class SvgLayers {
     return SvgEditResult(document!.toXmlString(), selection: ElementPath.of(element));
   }
 
-  /// Replaces the text of a `<text>` element.
   /// Gives the layer a name of the user's choosing, stored as `data-name`
   /// (the `id`, which CSS and animations may point at, is left alone). An
   /// empty [name] removes it, so the layer goes back to its default name.
@@ -197,9 +200,26 @@ class SvgLayers {
     element.setAttribute(nameAttribute, trimmed.isEmpty ? null : trimmed);
   }, whole: false);
 
+  /// Replaces the text of a `<text>` element. A single `<tspan>` keeps its
+  /// position and look; several become one plain text.
   static String setText(String svg, ElementPath path, String text) => _edit(svg, path, (element) {
-    element.children
+    var target = element;
+    for (var span = _onlySpan(target); span != null; span = _onlySpan(target)) {
+      target = span;
+    }
+    target.children
       ..clear()
       ..add(XmlText(text));
   }, whole: false);
+
+  /// The `<tspan>` that holds all the text of [element]; null when there is
+  /// none, or more than that inside.
+  static XmlElement? _onlySpan(XmlElement element) {
+    final nodes = [
+      for (final node in element.children)
+        if (node is! XmlText || node.value.trim().isNotEmpty) node,
+    ];
+    final only = nodes.length == 1 ? nodes.single : null;
+    return only is XmlElement && only.localName == 'tspan' ? only : null;
+  }
 }
