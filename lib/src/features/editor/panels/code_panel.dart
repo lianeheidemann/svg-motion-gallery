@@ -8,7 +8,12 @@ import 'package:svg_core/svg_core.dart';
 import '../../../app_scope.dart';
 import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
+import 'code/code_box.dart';
+import 'code/code_buttons.dart';
+import 'code/code_check.dart';
 import 'code/code_controller.dart';
+import 'code/code_problem_bar.dart';
+import 'code/code_search_bar.dart';
 import 'code/keep_indent_formatter.dart';
 
 export 'code/code_controller.dart';
@@ -46,16 +51,14 @@ class _CodePanelState extends State<CodePanel> {
   final _query = TextEditingController();
   var _matchIndex = 0;
 
-  /// What the live check found in the text: an error (the SVG is broken, red)
-  /// or hints (it works but a value looks wrong, amber). Re-checked a moment
-  /// after typing stops, which is cheap: one read of the text.
-  SvgIssue? _error;
-  List<SvgIssue> _hints = const [];
+  /// What the live check found in the text. Checked again a moment after
+  /// typing stops, which is cheap: one read of the text.
+  late CodeCheck _checked;
   var _hintIndex = 0;
   Timer? _checkTimer;
   static const _checkDelay = Duration(milliseconds: 500);
 
-  /// True from an edit until the next check: what [_error] says is old.
+  /// True from an edit until the next check: what [_checked] says is old.
   var _stale = false;
 
   /// Shows "Applied" in the button for a moment after text is applied.
@@ -156,13 +159,6 @@ class _CodePanelState extends State<CodePanel> {
     super.dispose();
   }
 
-  /// Tight buttons so Format, Wrap and Apply share one row when they fit.
-  static const _compact = ButtonStyle(
-    visualDensity: VisualDensity.compact,
-    padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-  );
-
   bool get _hasPending => _code.text != _loaded;
 
   /// Puts [text] in the field as the state the editor has.
@@ -171,28 +167,12 @@ class _CodePanelState extends State<CodePanel> {
     _loaded = text;
   }
 
-  /// Every place the search text appears in the code (any letter case).
-  List<TextRange> _findMatches() {
-    final needle = _query.text.toLowerCase();
-    if (!_searching || needle.isEmpty) return const [];
-    final haystack = _code.text.toLowerCase();
-    final found = <TextRange>[];
-    var from = 0;
-    while (true) {
-      final at = haystack.indexOf(needle, from);
-      if (at < 0) break;
-      found.add(TextRange(start: at, end: at + needle.length));
-      from = at + needle.length;
-    }
-    return found;
-  }
-
   /// Tells the editor whether typed text is waiting and what is wrong with it,
   /// so the Save button can say why it will not save. Done after the frame:
   /// the editor must not notify while this panel is building.
   void _reportToEditor() {
     final pending = _hasPending;
-    final error = _stale ? null : _error;
+    final error = _stale ? null : _checked.error;
     if (pending == _reportedPending && identical(error, _reportedError)) return;
     _reportedPending = pending;
     _reportedError = error;
@@ -202,42 +182,17 @@ class _CodePanelState extends State<CodePanel> {
     });
   }
 
-  /// Checks the text now: parser errors, then values that look wrong.
+  /// Checks the text now and underlines what is wrong.
   void _check() {
-    final text = _code.text;
-    final validation = validateSvg(text);
-    final hints = [?validation.warning, ...lintSvgValues(text)];
-    _error = validation.issue;
-    _hints = hints;
+    _checked = CodeCheck.of(_code.text);
     _hintIndex = 0;
     _stale = false;
-    _underline();
+    _code.problems = _checked.problems;
   }
 
-  /// Underlines every problem in the text, errors first when they overlap.
-  void _underline() {
-    final text = _code.text;
-    final found = <CodeProblem>[];
-    for (final (issue, error) in [
-      if (_error != null) (_error!, true),
-      for (final hint in _hints) (hint, false),
-    ]) {
-      final range = svgIssueRange(text, issue);
-      if (range == null || range.$2 <= range.$1) continue;
-      found.add(
-        CodeProblem(
-          TextRange(start: range.$1, end: range.$2.clamp(0, text.length)),
-          error: error,
-        ),
-      );
-    }
-    found.sort((a, b) => a.range.start.compareTo(b.range.start));
-    final clean = <CodeProblem>[];
-    for (final problem in found) {
-      if (clean.isEmpty || problem.range.start >= clean.last.range.end) clean.add(problem);
-    }
-    _code.problems = clean;
-  }
+  SvgIssue? get _shown => _checked.shown(_hintIndex);
+
+  List<TextRange> _findMatches() => _searching ? findInCode(_code.text, _query.text) : const [];
 
   /// Called on every edit: the old underlines no longer sit where the
   /// problems are, so they go at once; the check runs when typing pauses.
@@ -260,17 +215,14 @@ class _CodePanelState extends State<CodePanel> {
     });
   }
 
-  /// The issue the bar under the code talks about: the error, else a hint.
-  SvgIssue? get _shown => _error ?? (_hints.isEmpty ? null : _hints[_hintIndex % _hints.length]);
-
   /// Jumps to the problem in the bar; for hints, each tap goes to the next.
   void _goToProblem() {
     final issue = _shown;
     if (issue == null) return;
     final range = svgIssueRange(_code.text, issue);
     if (range != null) _scrollToOffset(range.$1);
-    if (_error == null && _hints.length > 1) {
-      setState(() => _hintIndex = (_hintIndex + 1) % _hints.length);
+    if (_checked.more > 0) {
+      setState(() => _hintIndex = (_hintIndex + 1) % _checked.hints.length);
     }
   }
 
@@ -362,14 +314,7 @@ class _CodePanelState extends State<CodePanel> {
     final l10n = context.l10n;
     final colors = GalleryColors.of(context);
     _code.colors = colors;
-    final style = TextStyle(
-      fontFamily: 'monospace',
-      fontFamilyFallback: const ['RobotoMono', 'Menlo', 'Courier New', 'Courier'],
-      fontSize: _fontSize,
-      height: 1.45,
-      color: colors.codeText,
-    );
-    final lines = '\n'.allMatches(_code.text).length + 1;
+    final style = codeStyle(_fontSize, colors.codeText);
     _reportToEditor();
     final found = _findMatches();
     if (_matchIndex >= found.length) _matchIndex = 0;
@@ -398,203 +343,14 @@ class _CodePanelState extends State<CodePanel> {
         // Side padding 16 + 16, text padding 10 + 10, border 2, and a column
         // of slack so the field never wraps a line again by itself (which
         // would put the rest at the left margin, losing the indent).
-        final glyph = _glyphWidth(style);
+        final glyph = glyphWidth(style);
         _columns = glyph > 0 ? math.max(((constraints.maxWidth - 54) / glyph).floor() - 1, 0) : 0;
-        return _body(context, l10n, colors, style, lines, field, found);
+        return _body(l10n, style, field, found.length);
       },
     );
   }
 
-  /// The real width of one monospace character in [style].
-  double _glyphWidth(TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: 'M' * 20, style: style),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final width = painter.width / 20;
-    painter.dispose();
-    return width;
-  }
-
-  /// Apply: waiting (a dot), applied (a check), or, with an error, a button
-  /// that takes you to it.
-  Widget _applyButton(AppLocalizations l10n) {
-    final pending = _hasPending;
-    final error = _error != null && !_stale;
-    final success = GalleryColors.of(context).success;
-    final button = error
-        ? FilledButton.icon(
-            key: const Key('apply-code'),
-            style: _compact.merge(FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444))),
-            onPressed: _goToProblem,
-            icon: const Icon(Icons.error_outline_rounded, size: 18),
-            label: Text(l10n.codeShowError),
-          )
-        : FilledButton.icon(
-            key: const Key('apply-code'),
-            style: _compact.merge(
-              _justApplied && !pending
-                  ? FilledButton.styleFrom(
-                      disabledBackgroundColor: success.withValues(alpha: .22),
-                      disabledForegroundColor: success,
-                    )
-                  : null,
-            ),
-            onPressed: pending ? _apply : null,
-            icon: const Icon(Icons.check_rounded, size: 18),
-            label: Text(_justApplied && !pending ? l10n.codeApplied : l10n.applyCode),
-          );
-    if (!pending || error) return button;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        button,
-        Positioned(
-          top: -3,
-          right: -3,
-          child: Container(
-            key: const Key('code-pending-dot'),
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFA000),
-              shape: BoxShape.circle,
-              border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 1.5),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Search field with the match count and previous / next / close buttons.
-  Widget _searchBar(AppLocalizations l10n, List<TextRange> found) {
-    final hasQuery = _query.text.isNotEmpty;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              key: const Key('code-search-field'),
-              controller: _query,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              onChanged: (_) {
-                setState(() => _matchIndex = 0);
-                _scrollToMatch();
-              },
-              onSubmitted: (_) => _go(1),
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: l10n.searchCode,
-                prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              ),
-            ),
-          ),
-          if (hasQuery)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(
-                key: const Key('code-search-count'),
-                found.isEmpty ? '0' : '${_matchIndex + 1}/${found.length}',
-              ),
-            ),
-          IconButton(
-            key: const Key('code-search-previous'),
-            tooltip: l10n.searchPrevious,
-            visualDensity: VisualDensity.compact,
-            onPressed: found.isEmpty ? null : () => _go(-1 + found.length),
-            icon: const Icon(Icons.keyboard_arrow_up_rounded),
-          ),
-          IconButton(
-            key: const Key('code-search-next'),
-            tooltip: l10n.searchNext,
-            visualDensity: VisualDensity.compact,
-            onPressed: found.isEmpty ? null : () => _go(1),
-            icon: const Icon(Icons.keyboard_arrow_down_rounded),
-          ),
-          IconButton(
-            key: const Key('code-search-close'),
-            tooltip: l10n.searchClose,
-            visualDensity: VisualDensity.compact,
-            onPressed: _toggleSearch,
-            icon: const Icon(Icons.close_rounded),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The message under the code: red for an error, amber for a hint, with a
-  /// button that scrolls to the problem. Several hints: "+N" and each tap of
-  /// the button goes to the next.
-  Widget _problemBar(AppLocalizations l10n) {
-    final issue = _shown!;
-    final error = _error != null;
-    // Both are red: a wrong value is as much a mistake as broken XML, the
-    // difference is only that it does not stop Apply.
-    const color = Color(0xFFEF4444);
-    final more = error ? 0 : _hints.length - 1;
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Container(
-        key: Key(error ? 'code-error' : 'code-hint'),
-        padding: const EdgeInsets.fromLTRB(10, 2, 2, 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .12),
-          border: Border.all(color: color.withValues(alpha: .6)),
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSmall),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.error_outline_rounded, size: 20, color: color),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                l10n.issueMessage(issue),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
-            if (more > 0)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text(
-                  l10n.codeMoreProblems(more),
-                  style: const TextStyle(color: color, fontWeight: FontWeight.w700),
-                ),
-              ),
-            if (issue.code == SvgIssueCode.argbColor)
-              TextButton(
-                key: const Key('code-convert-argb'),
-                style: _compact,
-                onPressed: _convertColor,
-                child: Text(l10n.codeConvertArgb),
-              ),
-            IconButton(
-              key: const Key('code-problem-go'),
-              tooltip: l10n.codeProblemGo,
-              visualDensity: VisualDensity.compact,
-              onPressed: _goToProblem,
-              icon: const Icon(Icons.my_location_rounded, size: 20),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _body(
-    BuildContext context,
-    AppLocalizations l10n,
-    GalleryColors colors,
-    TextStyle style,
-    int lines,
-    Widget field,
-    List<TextRange> found,
-  ) {
+  Widget _body(AppLocalizations l10n, TextStyle style, Widget field, int found) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
@@ -610,7 +366,7 @@ class _CodePanelState extends State<CodePanel> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     OutlinedButton(
-                      style: _compact,
+                      style: compactButton,
                       onPressed: _format,
                       child: Text(l10n.formatCode),
                     ),
@@ -644,10 +400,27 @@ class _CodePanelState extends State<CodePanel> {
                 ),
               ),
               const SizedBox(width: 6),
-              _applyButton(l10n),
+              ApplyCodeButton(
+                pending: _hasPending,
+                applied: _justApplied,
+                hasError: _checked.error != null && !_stale,
+                onApply: _apply,
+                onShowError: _goToProblem,
+              ),
             ],
           ),
-          if (_searching) _searchBar(l10n, found),
+          if (_searching)
+            CodeSearchBar(
+              query: _query,
+              count: found,
+              index: _matchIndex,
+              onChanged: () {
+                setState(() => _matchIndex = 0);
+                _scrollToMatch();
+              },
+              onStep: _go,
+              onClose: _toggleSearch,
+            ),
           SliderField(
             label: l10n.fontSize,
             value: _fontSize,
@@ -658,57 +431,23 @@ class _CodePanelState extends State<CodePanel> {
           ),
           const SizedBox(height: 4),
           Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.codeBackground,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSmall),
-                border: Border.all(color: Theme.of(context).colorScheme.outline),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSmall),
-                child: SingleChildScrollView(
-                  controller: _vertical,
-                  padding: const EdgeInsets.fromLTRB(0, 10, 0, 16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!_wrap)
-                        Container(
-                          padding: const EdgeInsets.only(left: 8, right: 10),
-                          child: Text(
-                            List.generate(lines, (i) => '${i + 1}').join('\n'),
-                            textAlign: TextAlign.right,
-                            style: style.copyWith(color: colors.codeGutter),
-                          ),
-                        ),
-                      Expanded(
-                        child: _wrap
-                            ? Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                                child: field,
-                              )
-                            // The app scroll behavior adds the draggable scrollbar.
-                            : LayoutBuilder(
-                                builder: (context, constraints) => SingleChildScrollView(
-                                  controller: _horizontal,
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.only(right: 16, bottom: 12),
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      minWidth: constraints.maxWidth - 16,
-                                    ),
-                                    child: IntrinsicWidth(child: field),
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            child: CodeBox(
+              vertical: _vertical,
+              horizontal: _horizontal,
+              wrap: _wrap,
+              lines: '\n'.allMatches(_code.text).length + 1,
+              style: style,
+              child: field,
             ),
           ),
-          if (_shown != null) _problemBar(l10n),
+          if (_shown case final issue?)
+            CodeProblemBar(
+              issue: issue,
+              isError: _checked.error != null,
+              more: _checked.more,
+              onGo: _goToProblem,
+              onConvert: _convertColor,
+            ),
         ],
       ),
     );
