@@ -58,6 +58,19 @@ class _ColorSwatchPickerState extends State<ColorSwatchPicker> {
   }
 }
 
+/// Every hue around the circle, for the swatch that opens a free picker.
+const rainbowGradient = SweepGradient(
+  colors: [
+    Color(0xFFFF0000),
+    Color(0xFFFFFF00),
+    Color(0xFF00FF00),
+    Color(0xFF00FFFF),
+    Color(0xFF0000FF),
+    Color(0xFFFF00FF),
+    Color(0xFFFF0000),
+  ],
+);
+
 /// One round color swatch with a ring (and a check mark) when [selected].
 /// Shared by [ColorSwatchPicker] and `ColorPaletteGrid`.
 class ColorDot extends StatelessWidget {
