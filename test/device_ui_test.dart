@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:svg_motion_gallery/src/services/device_storage_memory.dart';
 
 import 'support/app.dart';
+import 'support/editor.dart';
 
 const _svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="4" height="4"/></svg>';
@@ -255,5 +258,118 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Alterações salvas'), findsOneWidget);
     expect(phone.contentAt('$_dir/alpha.svg'), contains('rx='), reason: 'the inserted rectangle');
+  });
+
+  testWidgets('coming back to the app shows what was downloaded meanwhile', (tester) async {
+    final phone = _phone(granted: true);
+    await pumpApp(tester, await testServices(tester, device: phone));
+    phone.addFile('$_dir/fresh.svg', _svg, modified: DateTime(2101));
+    await _returnToApp(tester);
+    expect(find.text('fresh.svg'), findsOneWidget);
+  });
+
+  testWidgets('the selection forgets files that vanished', (tester) async {
+    final phone = _phone(granted: true);
+    await pumpApp(tester, await testServices(tester, device: phone));
+    await tester.longPress(find.text('alpha.svg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('beta.svg'));
+    await tester.pumpAndSettle();
+
+    await phone.delete('$_dir/alpha.svg');
+    await _returnToApp(tester);
+    expect(find.text('1 selecionado'), findsOneWidget);
+    await phone.delete('$_dir/beta.svg');
+    await _returnToApp(tester);
+    expect(find.textContaining('selecionado'), findsNothing);
+  });
+
+  testWidgets('a file that cannot be read is not shared empty', (tester) async {
+    final phone = _phone(granted: true)..failReads.add('$_dir/alpha.svg');
+    final services = await testServices(tester, device: phone);
+    await pumpApp(tester, services);
+    await tester.tap(find.byTooltip('Mais ações').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compartilhar'));
+    await tester.pumpAndSettle();
+    expect((services.sharer as FakeSharer).shared, isEmpty);
+    expect(find.text('Não foi possível compartilhar o arquivo.'), findsOneWidget);
+  });
+
+  testWidgets('the viewer reads what it shows after files go or change', (tester) async {
+    // Enough files for the gallery behind not to have read them all.
+    final phone = MemoryDeviceStorage(granted: true);
+    for (var i = 0; i < 20; i++) {
+      phone.addFile('$_dir/f$i.svg', _svg, modified: DateTime(2130 - i));
+    }
+    final services = await testServices(tester, device: phone);
+    await pumpApp(tester, services);
+    final library = services.library;
+    await tester.tap(find.text('f0.svg'));
+    await tester.pumpAndSettle();
+
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // Changed on the phone while it is open.
+    phone.addFile('$_dir/f0.svg', _svg.replaceFirst('4', '5'), modified: DateTime(2131));
+    await library.refreshDevice();
+    await settle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    for (var i = 0; i < 15; i++) {
+      await library.delete(library.documents.firstWhere((doc) => doc.name == 'f$i.svg'));
+    }
+    await settle();
+    expect(find.text('f15.svg'), findsWidgets);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('the viewer stays on its file when others vanish before it', (tester) async {
+    final phone = _phone(granted: true);
+    final services = await testServices(tester, device: phone);
+    await pumpApp(tester, services);
+    await tester.tap(find.text('gamma.svg'));
+    await tester.pumpAndSettle();
+    await phone.delete('$_dir/alpha.svg');
+    await services.library.refreshDevice();
+    await tester.pumpAndSettle();
+    expect(find.text('gamma.svg'), findsWidgets);
+    expect(find.text('beta.svg'), findsNothing);
+  });
+
+  testWidgets('going round from the first file to the last opens only the last', (tester) async {
+    final phone = _phone(granted: true);
+    final services = await testServices(tester, device: phone);
+    await pumpApp(tester, services);
+    await tester.tap(find.text('alpha.svg'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Anterior'));
+    await tester.pumpAndSettle();
+    final opened = services.library.documents.where((doc) => doc.lastOpenedAt != null);
+    expect(opened, hasLength(2));
+  });
+
+  testWidgets('an edit made while the file is being saved is still unsaved', (tester) async {
+    final phone = _phone(granted: true);
+    await pumpApp(tester, await testServices(tester, device: phone));
+    await openInEditor(tester, 'alpha.svg');
+    await tapKey(tester, 'select-all-layers');
+    await tapKey(tester, 'layer-duplicate');
+
+    final writing = Completer<void>();
+    phone.onWrite = () => writing.future;
+    await tester.tap(find.byKey(const Key('save')));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Desfazer'));
+    await tester.pump();
+    writing.complete();
+    await tester.pumpAndSettle();
+    expect('<rect'.allMatches(phone.contentAt('$_dir/alpha.svg')!), hasLength(2));
+    final save = tester.widget<FilledButton>(find.byKey(const Key('save')));
+    expect(save.onPressed, isNotNull, reason: 'undoing was not saved');
   });
 }

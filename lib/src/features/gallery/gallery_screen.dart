@@ -66,19 +66,21 @@ class _GalleryScreenState extends State<GalleryScreen> with WidgetsBindingObserv
     super.dispose();
   }
 
-  /// Back from the system screen where file access is allowed: check again.
+  /// Back in the app: access may have been allowed, and files downloaded.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final library = _library;
     if (state != AppLifecycleState.resumed || library == null) return;
-    if (library.supportsDevice && library.deviceAccess != DeviceAccess.granted) {
-      unawaited(library.refreshDevice());
-    }
+    if (library.supportsDevice) unawaited(library.refreshDevice());
   }
 
-  /// Asks for file access the first time the app finds it is missing.
+  /// Drops vanished files from the selection, and asks for file access the
+  /// first time the app finds it is missing.
   void _libraryChanged() {
     final library = _library!;
+    if (_selected.any((id) => library.byId(id) == null)) {
+      setState(() => _selected.removeWhere((id) => library.byId(id) == null));
+    }
     if (_promptStarted || library.isLoading || library.deviceAccess != DeviceAccess.denied) return;
     _promptStarted = true;
     unawaited(promptForDeviceAccess(context, library));

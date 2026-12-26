@@ -35,7 +35,10 @@ class _AnimationPanelState extends State<AnimationPanel> {
   /// (undo, another edit) the bar starts over from that document.
   String? _applied;
 
+  /// Length of the next motion picked; a layer that already has one shows its
+  /// own.
   var _seconds = 2.0;
+  double? _liveSeconds;
 
   /// Strength of the motion, 1 = the original (shown as 100 %). Kept for the
   /// next motion picked; a layer that already has one shows its own.
@@ -61,7 +64,7 @@ class _AnimationPanelState extends State<AnimationPanel> {
     bool preview = false,
   }) {
     setState(() {
-      _seconds = seconds ?? _seconds;
+      _seconds = seconds ?? _shownSeconds(path, preset);
       _intensity = intensity ?? _intensity;
     });
     // An effect replaces whatever animation the layers had.
@@ -119,6 +122,11 @@ class _AnimationPanelState extends State<AnimationPanel> {
   /// the next motion will get.
   double _shownIntensity(ElementPath? path, SvgAnimationPreset? chosen) =>
       path == null || chosen == null ? _intensity : SvgAnimationEdit.intensityAt(_editor.svg, path);
+
+  /// The length to show, chosen the same way as [_shownIntensity].
+  double _shownSeconds(ElementPath? path, SvgAnimationPreset? chosen) => path == null
+      ? _seconds
+      : (chosen == null ? null : SvgAnimationEdit.secondsAt(_editor.svg, path)) ?? _seconds;
 
   /// The layers the speed bar applied to; a new selection starts it over.
   List<ElementPath> _baseTargets = const [];
@@ -262,16 +270,19 @@ class _AnimationPanelState extends State<AnimationPanel> {
               ),
               SliderField(
                 label: l10n.duration,
-                value: _seconds,
+                value: (_liveSeconds ?? _shownSeconds(presetPath, chosen)).clamp(.5, 10),
                 min: .5,
                 max: 10,
                 fractionDigits: 1,
                 unit: 's',
                 // Nothing to time while "None" is picked.
-                onChanged: chosen == null ? null : (v) => setState(() => _seconds = v),
+                onChanged: chosen == null ? null : (v) => setState(() => _liveSeconds = v),
                 onChangeEnd: chosen == null
                     ? null
-                    : (v) => _setPreset(presetPath, chosen, seconds: v),
+                    : (v) {
+                        _liveSeconds = null;
+                        _setPreset(presetPath, chosen, seconds: v);
+                      },
               ),
               // How strong the chosen motion is. A spin is always a full turn.
               SliderField(

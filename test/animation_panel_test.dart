@@ -11,24 +11,26 @@ const _svg =
     '<rect width="10" height="10"><animate attributeName="x" from="0" to="5" dur="2s"/></rect>'
     '</svg>';
 
+Future<void> _pumpPanel(WidgetTester tester, EditorController editor) => tester.pumpWidget(
+  MaterialApp(
+    theme: buildAppTheme(brightness: Brightness.dark),
+    locale: const Locale('pt'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: ListenableBuilder(
+        listenable: editor,
+        builder: (context, _) => AnimationPanel(editor: editor),
+      ),
+    ),
+  ),
+);
+
 void main() {
   testWidgets('the speed bar keeps its value and never compounds', (tester) async {
     final editor = EditorController(_svg);
     addTearDown(editor.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildAppTheme(brightness: Brightness.dark),
-        locale: const Locale('pt'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: ListenableBuilder(
-            listenable: editor,
-            builder: (context, _) => AnimationPanel(editor: editor),
-          ),
-        ),
-      ),
-    );
+    await _pumpPanel(tester, editor);
 
     Slider bar() => tester.widget<Slider>(find.byType(Slider).first);
 
@@ -51,5 +53,30 @@ void main() {
     editor.undo();
     await tester.pumpAndSettle();
     expect(bar().value, 1, reason: 'after undo the bar starts over from the document');
+  });
+
+  testWidgets('changing the strength of a motion keeps how long it lasts', (tester) async {
+    const path = ElementPath([0]);
+    final moving = SvgAnimationEdit.addPreset(
+      '<svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg>',
+      path,
+      SvgAnimationPreset.pulse,
+      seconds: 5,
+    );
+    final editor = EditorController(moving.svg)..select(moving.selection);
+    addTearDown(editor.dispose);
+    await _pumpPanel(tester, editor);
+
+    final duration = find.widgetWithText(SliderField, 'Duração');
+    expect(tester.widget<SliderField>(duration).value, 5);
+    final strength = find.descendant(
+      of: find.byKey(const Key('preset-intensity')),
+      matching: find.byType(Slider),
+    );
+    await tester.ensureVisible(strength);
+    await tester.drag(strength, const Offset(60, 0));
+    await tester.pumpAndSettle();
+    expect(SvgAnimationEdit.intensityAt(editor.svg, editor.selection!), isNot(1));
+    expect(SvgAnimationEdit.secondsAt(editor.svg, editor.selection!), 5);
   });
 }

@@ -9,6 +9,7 @@ import 'package:svg_view/svg_view.dart';
 import '../../app_scope.dart';
 import '../../data/svg_document.dart';
 import '../../l10n/l10n.dart';
+import '../../state/library_controller.dart';
 import '../../widgets/app_bar_toggles.dart';
 import '../../widgets/svg_actions_menu.dart';
 import '../../widgets/svg_preview.dart';
@@ -32,6 +33,10 @@ class _ViewerScreenState extends State<ViewerScreen> {
   late final _pages = PageController(initialPage: widget.initialIndex);
   late int _index = widget.initialIndex;
   late final _ids = List.of(widget.documentIds);
+
+  /// The file being shown. The list may change around it (files deleted, or
+  /// gone after a new scan), so its position alone does not tell which it is.
+  late String? _currentId = _ids.elementAtOrNull(widget.initialIndex);
   SvgPlaybackController? _playback;
   var _variant = VariantMode.auto;
 
@@ -56,12 +61,29 @@ class _ViewerScreenState extends State<ViewerScreen> {
     return _ids.map(library.byId).whereType<SvgDocument>().toList();
   }
 
+  /// Where the current file is in [documents] now; when it is gone, the one
+  /// that took its place becomes the current one.
+  int _locate(List<SvgDocument> documents) {
+    final found = documents.indexWhere((doc) => doc.id == _currentId);
+    final index = found == -1 ? _index.clamp(0, documents.length - 1) : found;
+    if (index == _index && found != -1) return index;
+    _index = index;
+    _currentId = documents[index].id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_pages.hasClients && _pages.page?.round() != index) _pages.jumpToPage(index);
+      if (found == -1) _onPageShown();
+    });
+    return index;
+  }
+
   void _onPageShown() {
     if (!mounted) return;
     final documents = _documents();
     if (documents.isEmpty) return;
     final index = _index.clamp(0, documents.length - 1);
     final document = documents[index];
+    _currentId = document.id;
     final library = AppScope.of(context).library;
     _playback?.cycle = library.metadataOf(document).cycleDuration;
     library.markOpened(document);
@@ -71,8 +93,19 @@ class _ViewerScreenState extends State<ViewerScreen> {
     }
   }
 
+  /// Reads a file that is on screen unread: it just took the place of a
+  /// deleted one, or it changed on the phone. Idempotent while loading.
+  void _read(LibraryController library, SvgDocument document) {
+    if (library.isUnreadable(document)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(library.ensureContent(document));
+    });
+  }
+
   void _goTo(int index, int count) {
     final target = (index + count) % count;
+    // From the first to the last (or back) there is nothing to slide through.
+    if (index != target) return _pages.jumpToPage(target);
     _pages.animateToPage(
       target,
       duration: const Duration(milliseconds: 350),
@@ -86,12 +119,13 @@ class _ViewerScreenState extends State<ViewerScreen> {
     _ => null,
   };
 
-  void _openFullscreen(String svg) {
+  void _openFullscreen(String svg, {required bool animated}) {
     final scheme = _forcedScheme ?? schemeOf(context);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => _FullscreenViewer(svg: svg, scheme: scheme),
+        builder: (_) =>
+            _FullscreenViewer(svg: svg, scheme: scheme, controller: _playback!, animated: animated),
       ),
     );
   }
@@ -119,7 +153,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
             body: EmptyState(icon: Icons.hide_image_outlined, title: l10n.fileMissing),
           );
         }
-        final index = _index.clamp(0, documents.length - 1);
+        final index = _locate(documents);
         final document = documents[index];
         final metadata = library.metadataOf(document);
         final svg = library.contentOf(document);
@@ -152,7 +186,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
               SvgActionsMenu(
                 document: document,
                 actions: const [SvgAction.rename, SvgAction.duplicate, SvgAction.delete],
-                onDuplicated: (copy) => setState(() => _ids.insert(index + 1, copy.id)),
+                onDuplicated: (copy) =>
+                    setState(() => _ids.insert(_ids.indexOf(document.id) + 1, copy.id)),
                 onDeleted: () {
                   if (_documents().isEmpty) Navigator.of(context).pop();
                 },
@@ -173,8 +208,10 @@ class _ViewerScreenState extends State<ViewerScreen> {
                         controller: _pages,
                         itemCount: documents.length,
                         onPageChanged: (page) {
+                          if (documents[page].id == _currentId) return;
                           setState(() {
                             _index = page;
+                            _currentId = documents[page].id;
                             _variant = VariantMode.auto;
                           });
                           _onPageShown();
@@ -183,6 +220,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                           final pageDocument = documents[page];
                           final pageSvg = library.contentOf(pageDocument);
                           if (!library.hasContent(pageDocument)) {
+                            _read(library, pageDocument);
                             return Center(
                               child: library.isUnreadable(pageDocument)
                                   ? const Icon(Icons.broken_image_outlined, size: 56)
@@ -190,7 +228,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                             );
                           }
                           if (page == index && _variant == VariantMode.sideBySide) {
-                            return SideBySideVariants(svg: pageSvg);
+                            return SideBySideVariants(svg: pageSvg, controller: _playback);
                           }
                           return SvgPreview(
                             key: ValueKey('page-${pageDocument.id}'),
@@ -232,7 +270,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 PlaybackBar(
                   controller: _playback!,
                   animated: metadata.isAnimated && live,
-                  onFullscreen: () => _openFullscreen(svg),
+                  onFullscreen: () => _openFullscreen(svg, animated: metadata.isAnimated),
                 ),
                 if (adaptive) ...[
                   const SizedBox(height: AppSpacing.md),
@@ -288,10 +326,19 @@ class _PageArrow extends StatelessWidget {
 }
 
 class _FullscreenViewer extends StatelessWidget {
-  const _FullscreenViewer({required this.svg, required this.scheme});
+  const _FullscreenViewer({
+    required this.svg,
+    required this.scheme,
+    required this.controller,
+    required this.animated,
+  });
 
   final String svg;
   final SvgColorScheme scheme;
+
+  /// The viewer's own, so playing or paused carries over both ways.
+  final SvgPlaybackController controller;
+  final bool animated;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -301,9 +348,27 @@ class _FullscreenViewer extends StatelessWidget {
         onPressed: () => Navigator.of(context).pop(),
         icon: const Icon(Icons.close_rounded),
       ),
+      actions: [
+        if (animated)
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => IconButton(
+              key: const Key('fullscreen-play'),
+              tooltip: controller.isPlaying ? context.l10n.pause : context.l10n.play,
+              onPressed: controller.toggle,
+              icon: Icon(controller.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            ),
+          ),
+      ],
     ),
     body: SafeArea(
-      child: SvgPreview(svg: svg, scheme: scheme, interactive: true, borderRadius: 0),
+      child: SvgPreview(
+        svg: svg,
+        scheme: scheme,
+        controller: controller,
+        interactive: true,
+        borderRadius: 0,
+      ),
     ),
   );
 }

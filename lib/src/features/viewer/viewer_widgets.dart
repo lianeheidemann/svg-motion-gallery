@@ -204,9 +204,12 @@ class VariantSelector extends StatelessWidget {
 
 /// Light and dark variants next to each other, each on a matching backdrop.
 class SideBySideVariants extends StatelessWidget {
-  const SideBySideVariants({super.key, required this.svg});
+  const SideBySideVariants({super.key, required this.svg, this.controller});
 
   final String svg;
+
+  /// Plays, pauses and moves both variants together.
+  final SvgPlaybackController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -218,7 +221,12 @@ class SideBySideVariants extends StatelessWidget {
           builder: (context) => Column(
             children: [
               Expanded(
-                child: SvgPreview(svg: svg, scheme: scheme, semanticLabel: label),
+                child: SvgPreview(
+                  svg: svg,
+                  scheme: scheme,
+                  controller: controller,
+                  semanticLabel: label,
+                ),
               ),
               const SizedBox(height: 6),
               Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),

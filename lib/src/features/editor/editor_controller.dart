@@ -474,9 +474,11 @@ class EditorController extends ChangeNotifier {
     if (formatted != null) commit(formatted);
   }
 
-  /// Marks the current document as saved.
-  void markSaved() {
-    _saved = svg;
+  /// Marks [saved] as what the file holds now: the document may have been
+  /// edited again while it was being written.
+  void markSaved(String saved) {
+    if (_disposed) return;
+    _saved = saved;
     notifyListeners();
   }
 

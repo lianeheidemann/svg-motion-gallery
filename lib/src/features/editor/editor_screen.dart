@@ -85,13 +85,14 @@ class _EditorScreenState extends State<EditorScreen> {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     try {
+      final svg = editor.svg;
       _document = await services.library.save(
         _document!,
-        editor.svg,
+        svg,
         backup: services.settings.value.autoBackup,
       );
-      editor.markSaved();
-      _justSaved = true;
+      editor.markSaved(svg);
+      _justSaved = editor.svg == svg;
       messenger.showNotice(l10n.saved, replace: true);
       return true;
     } catch (_) {

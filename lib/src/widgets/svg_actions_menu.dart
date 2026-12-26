@@ -99,6 +99,12 @@ Future<void> runSvgAction(
       final box = context.findRenderObject() as RenderBox?;
       final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
       try {
+        // A phone file's markup is read on demand.
+        await library.ensureContent(document);
+        if (!library.hasContent(document)) {
+          messenger.showNotice(l10n.shareFailed);
+          return;
+        }
         await services.sharer.share(document.name, library.contentOf(document), origin: origin);
       } catch (_) {
         messenger.showNotice(l10n.shareFailed);

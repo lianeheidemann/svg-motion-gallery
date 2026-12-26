@@ -272,7 +272,7 @@ void main() {
       final editor = EditorController(_svg)..formatCode();
       expect(editor.svg, contains('\n  <rect'));
       expect(editor.canSave, isTrue);
-      editor.markSaved();
+      editor.markSaved(editor.svg);
       expect(editor.canSave, isFalse);
       expect(editor.hasUnsavedChanges, isFalse);
     });
