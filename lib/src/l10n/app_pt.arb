@@ -1,7 +1,7 @@
 {
   "@@locale": "pt",
   "appTitle": "SVG Gallery",
-  "gallerySubtitle": "Visualize e edite suas animações SVG",
+  "gallerySubtitle": "Visualize e edite",
   "resetAll": "Resetar alterações",
   "resetTitle": "Resetar alterações?",
   "resetMessage": "O arquivo volta ao estado de quando você abriu o editor. Você ainda pode desfazer depois.",

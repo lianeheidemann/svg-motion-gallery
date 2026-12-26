@@ -51,7 +51,7 @@ void main() {
     await tester.tap(find.byKey(const Key('language-toggle')));
     await tester.pumpAndSettle();
     expect(find.text('All'), findsOneWidget);
-    expect(find.text('View and edit your SVG animations'), findsOneWidget);
+    expect(find.text('View and edit'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('language-toggle')));
     await tester.pumpAndSettle();
