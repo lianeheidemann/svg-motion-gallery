@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:svg_motion_gallery/src/data/app_settings.dart';
 
 import 'support/app.dart';
 
@@ -8,7 +9,8 @@ Brightness _brightness(WidgetTester tester) =>
 
 void main() {
   testWidgets('home shows the demos with the theme and language buttons', (tester) async {
-    final services = await testServices(tester);
+    // The default size, where the name of the app has room.
+    final services = await testServices(tester, settings: const AppSettings());
     await pumpApp(tester, services);
 
     expect(find.text('butterfly.svg'), findsOneWidget);

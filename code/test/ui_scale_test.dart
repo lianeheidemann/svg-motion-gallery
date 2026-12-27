@@ -204,4 +204,14 @@ void main() {
       expect(reset().onPressed, isNull);
     });
   });
+
+  testWidgets('the gallery bar fits at the largest size; at the default one it has the name', (
+    tester,
+  ) async {
+    await pumpApp(tester, await _services(tester, uiScale: AppSettings.maxUiScale));
+    expect(tester.takeException(), isNull);
+
+    await pumpApp(tester, await _services(tester));
+    expect(find.text('SVG Gallery'), findsOneWidget);
+  });
 }
