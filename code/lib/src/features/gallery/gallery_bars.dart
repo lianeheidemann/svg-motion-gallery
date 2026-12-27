@@ -28,34 +28,10 @@ class GalleryBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     return AppBar(
       toolbarHeight: _height,
       titleSpacing: AppSpacing.pageGutter,
-      title: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.asset('assets/icon/app_logo.png', width: 38, height: 38),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.appTitle, overflow: TextOverflow.ellipsis),
-                Text(
-                  l10n.gallerySubtitle,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: GalleryColors.of(context).muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      title: const _Brand(),
       actions: [
         IconButton(
           key: const Key('pause-all'),
@@ -81,6 +57,50 @@ class GalleryBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         const SizedBox(width: 4),
       ],
+    );
+  }
+}
+
+/// The logo and, when there is room to read it, the name of the app.
+class _Brand extends StatelessWidget {
+  const _Brand();
+
+  static const _logoSize = 49.0;
+  static const _minTextWidth = 60.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final logo = Image.asset(
+          'assets/icon/icon-svg-gallery-v2-5.png',
+          width: _logoSize,
+          height: _logoSize,
+          semanticLabel: l10n.appTitle,
+        );
+        if (constraints.maxWidth < _logoSize + AppSpacing.md + _minTextWidth) return logo;
+        return Row(
+          children: [
+            ExcludeSemantics(child: logo),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.appTitle, overflow: TextOverflow.ellipsis),
+                  Text(
+                    l10n.gallerySubtitle,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: GalleryColors.of(context).muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

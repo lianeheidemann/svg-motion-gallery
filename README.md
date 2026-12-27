@@ -79,7 +79,7 @@ Without the permission the app still works, but only with its own samples.
 
 ## Development
 
-The app is in [`code/`](code). It needs Flutter **3.47.5**.
+The app is in `code/`, explained in [its own README](code/README.md). It needs Flutter **3.47.5**.
 
 ```bash
 cd code

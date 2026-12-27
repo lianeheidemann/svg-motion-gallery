@@ -39,7 +39,7 @@ flutter:
   generate: true
   assets:
     - assets/svgs/
-    - assets/icon/app_logo.png
+    - assets/icon/icon-svg-gallery-v2-5.png
 
 flutter_launcher_icons:
   android: true
