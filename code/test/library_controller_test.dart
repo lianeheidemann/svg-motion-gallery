@@ -70,11 +70,4 @@ void main() {
     expect(reopened.documents.map((d) => d.name), library.documents.map((d) => d.name));
     expect(reopened.contentOf(reopened.byId(leaf.id)!), _valid);
   });
-
-  test('restores the demos that are missing, next to existing files', () async {
-    await library.rename(library.documents.first, 'mine.svg');
-    await library.restoreDemos();
-    expect(library.documents, hasLength(bundledDemos().length + 1));
-    expect(library.documents.where((d) => d.name == 'mine.svg'), hasLength(1));
-  });
 }

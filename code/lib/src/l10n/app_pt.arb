@@ -549,8 +549,6 @@
   "uiScaleTitle": "Tamanho da interface",
   "uiScaleReset": "Restaurar padrão",
   "filesSection": "Arquivos e edição",
-  "restoreDemos": "Restaurar exemplos",
-  "demosRestored": "Exemplos adicionados à galeria",
   "devicePromptTitle": "Mostrar seus SVGs",
   "devicePromptMessage": "Para exibir na galeria todos os arquivos .svg salvos no celular, permita o acesso aos arquivos na próxima tela.",
   "deviceAllow": "Permitir",
