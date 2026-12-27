@@ -12,7 +12,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  flutter_svg: ^2.3.0
+  flutter_svg: ^2.5.1
   svg_core:
     path: ../svg_core
   webview_flutter: ^4.14.1
