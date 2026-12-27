@@ -1,0 +1,332 @@
+import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:svg_core/svg_core.dart';
+import 'package:svg_view/svg_view.dart';
+
+import '../../app_scope.dart';
+import '../../data/svg_document.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/app_bar_toggles.dart';
+import '../../widgets/dialogs.dart';
+import '../../widgets/notices.dart';
+import '../../widgets/svg_preview.dart';
+import 'editor_controller.dart';
+import 'editor_stage.dart';
+import 'editor_status_bar.dart';
+import 'editor_tabs.dart';
+import 'panels/align_panel.dart';
+import 'panels/animation_panel.dart';
+import 'panels/code_panel.dart';
+import 'panels/colors_panel.dart';
+import 'panels/insert_panel.dart';
+import 'panels/layers_panel.dart';
+import 'panels/transform_panel.dart';
+import 'panels/window_panel.dart';
+import 'selection_outlines.dart';
+
+/// The single editor: live stage on top, one tab per kind of edit, a
+/// validation/status line at the bottom and one Save button.
+class EditorScreen extends StatefulWidget {
+  const EditorScreen({super.key, required this.documentId});
+
+  final String documentId;
+
+  @override
+  State<EditorScreen> createState() => _EditorScreenState();
+}
+
+class _EditorScreenState extends State<EditorScreen> {
+  EditorController? _editor;
+  SvgDocument? _document;
+  final _playback = SvgPlaybackController();
+
+  /// Whether the stage was playing before the Colors tab froze it.
+  var _resumeAfterColors = false;
+  var _tab = EditorTab.layers;
+
+  var _saving = false;
+
+  /// What the preview sits on. Only a viewing aid: never saved.
+  var _background = StageBackground.current;
+
+  /// Selection last sent to the renderer, which then reports where it is.
+  ElementPath? _sentSelection;
+  List<ElementPath> _sentAlso = const [];
+
+  /// The "valid SVG" banner only shows after a save, until the next edit.
+  var _justSaved = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_editor != null) return;
+    final library = AppScope.of(context).library;
+    _document = library.byId(widget.documentId);
+    if (_document != null) {
+      // The version of a light/dark file shown first is the app's theme now.
+      _editor = EditorController(library.contentOf(_document!))..startTheme(schemeOf(context));
+    }
+  }
+
+  @override
+  void dispose() {
+    _editor?.dispose();
+    _playback.dispose();
+    super.dispose();
+  }
+
+  Future<bool> _save() async {
+    final editor = _editor!;
+    editor.flushCode?.call(); // typed code that works goes in first
+    if (!editor.canSave || _saving) return editor.canSave;
+    setState(() => _saving = true);
+    final services = AppScope.of(context);
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final svg = editor.svg;
+      _document = await services.library.save(_document!, svg);
+      editor.markSaved(svg);
+      _justSaved = editor.svg == svg;
+      messenger.showNotice(l10n.saved, replace: true);
+      return true;
+    } catch (_) {
+      messenger.showNotice(l10n.saveFailed);
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _confirmReset(EditorController editor) async {
+    final l10n = context.l10n;
+    final reset = await showConfirmDialog(
+      context,
+      title: l10n.resetTitle,
+      message: l10n.resetMessage,
+      confirm: l10n.resetConfirm,
+      destructive: true,
+    );
+    if (reset) editor.resetAll();
+  }
+
+  Future<void> _confirmLeave() async {
+    final l10n = context.l10n;
+    final navigator = Navigator.of(context);
+    final editor = _editor!;
+    editor.flushCode?.call();
+    if (editor.validation.isValid && editor.canSave) {
+      final choice = await showChoiceDialog(
+        context,
+        title: l10n.unsavedTitle,
+        message: l10n.unsavedMessage,
+        confirm: l10n.save,
+        decline: l10n.discard,
+      );
+      if (choice == null) return;
+      if (choice && !await _save()) return;
+      navigator.pop();
+      return;
+    }
+    if (!mounted) return;
+    final discard = await showConfirmDialog(
+      context,
+      title: l10n.unsavedTitle,
+      message: l10n.discardMessage,
+      confirm: l10n.discard,
+      destructive: true,
+    );
+    if (discard) navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final editor = _editor;
+    if (editor == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: EmptyState(icon: Icons.hide_image_outlined, title: l10n.fileMissing),
+      );
+    }
+    return ListenableBuilder(
+      listenable: editor,
+      builder: (context, _) {
+        _syncSelection(editor);
+        return _scaffold(context, editor);
+      },
+    );
+  }
+
+  /// Tells the stage's renderer which element to outline. Deferred because
+  /// the renderer's controller notifies listeners that are building now.
+  void _syncSelection(EditorController editor) {
+    final selection = editor.selection;
+    // The other ticked layers (multi-selection) are outlined too.
+    // Shapes on the canvas are outlined from the document (SelectionOutlines),
+    // so the renderer only measures the other ones.
+    final others = [
+      if (editor.multiMode)
+        for (final path in editor.targets)
+          if (path != selection) path,
+    ];
+    final drawn = movablesAmong(editor.svg, others).map((shape) => shape.path).toList();
+    final also = [
+      for (final path in others)
+        if (!drawn.contains(path)) path,
+    ];
+    if (selection == _sentSelection && listEquals(also, _sentAlso)) return;
+    _sentSelection = selection;
+    _sentAlso = also;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _playback.selectElement(selection?.indices, also: [for (final path in also) path.indices]);
+      }
+    });
+  }
+
+  Widget _scaffold(BuildContext context, EditorController editor) {
+    return PopScope(
+      canPop: !(editor.hasUnsavedChanges || editor.codePending),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        appBar: _appBar(context, editor),
+        body: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              EditorStage(
+                editor: editor,
+                tab: _tab,
+                playback: _playback,
+                scheme: editor.themeScheme,
+                background: _background,
+                onBackgroundChanged: (value) => setState(() => _background = value),
+                documentName: _document!.name,
+                onReset: () => _confirmReset(editor),
+              ),
+              Expanded(child: _panel(editor)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: EditorTabBar(
+                  editor: editor,
+                  tab: _tab,
+                  onChanged: (tab) => setState(() => _switchTab(tab)),
+                ),
+              ),
+              EditorStatusBar(editor: editor, tab: _tab, justSaved: _justSaved),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _appBar(BuildContext context, EditorController editor) {
+    final l10n = context.l10n;
+    return AppBar(
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.editorTitle),
+          Text(
+            _document!.name,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: GalleryColors.of(context).muted),
+          ),
+        ],
+      ),
+      actions: [
+        // Always reachable while editing, whatever the tab.
+        const ThemeToggleButton(),
+        IconButton(
+          tooltip: l10n.undo,
+          onPressed: editor.canUndo ? editor.undo : null,
+          icon: const Icon(Icons.undo_rounded),
+        ),
+        IconButton(
+          tooltip: l10n.redo,
+          onPressed: editor.canRedo ? editor.redo : null,
+          icon: const Icon(Icons.redo_rounded),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 12, left: 4),
+          child: _saveButton(context, editor),
+        ),
+      ],
+    );
+  }
+
+  /// Save. When it cannot save because of the code (an error, or typed text
+  /// that was not applied), it looks off but a tap says why, instead of doing
+  /// nothing.
+  Widget _saveButton(BuildContext context, EditorController editor) {
+    final l10n = context.l10n;
+    // Typed code that works is applied by Save itself; broken code is not.
+    final liveError = editor.codeError;
+    final typedOk = editor.codePending && liveError == null;
+    final canSave = !_saving && liveError == null && (typedOk || editor.canSave);
+    final blocked = !_saving && !canSave && (liveError ?? editor.validation.issue) != null;
+    final scheme = Theme.of(context).colorScheme;
+    return FilledButton(
+      key: const Key('save'),
+      onPressed: canSave ? _save : (blocked ? () => _explainBlockedSave(editor) : null),
+      style: blocked
+          ? FilledButton.styleFrom(
+              backgroundColor: scheme.onSurface.withValues(alpha: .12),
+              foregroundColor: scheme.onSurface.withValues(alpha: .38),
+            )
+          : null,
+      child: Text(l10n.save),
+    );
+  }
+
+  void _explainBlockedSave(EditorController editor) {
+    final l10n = context.l10n;
+    final error = editor.codeError ?? editor.validation.issue;
+    if (error == null) return;
+    ScaffoldMessenger.of(context)
+        .showNotice(l10n.saveBlockedError(l10n.issueMessage(error)), replace: true);
+  }
+
+  /// Switches tab. Colors compares two previews, so both sit still at the
+  /// start (two live animations would never show the same frame); the play
+  /// button still works there.
+  void _switchTab(EditorTab next) {
+    final was = _tab;
+    _tab = next;
+    if (was == next) return;
+    if (was == EditorTab.colors) _editor?.eyedropper = false;
+    if (next == EditorTab.colors) {
+      _resumeAfterColors = _playback.isPlaying;
+      _playback
+        ..pause()
+        ..seekFraction(0);
+    } else if (was == EditorTab.colors && _resumeAfterColors) {
+      _resumeAfterColors = false;
+      _playback.play();
+    }
+  }
+
+  Widget _panel(EditorController editor) => switch (_tab) {
+    EditorTab.transform => TransformPanel(editor: editor),
+    EditorTab.window => WindowPanel(editor: editor, playback: _playback),
+    EditorTab.align => AlignPanel(editor: editor, playback: _playback),
+    EditorTab.colors => ColorsPanel(editor: editor, scheme: editor.themeScheme),
+    EditorTab.animation => AnimationPanel(editor: editor, playback: _playback),
+    EditorTab.layers => LayersPanel(
+      editor: editor,
+      themeScheme: editor.themeScheme,
+      onToggleTheme: editor.toggleTheme,
+      onOpenColors: () => setState(() => _switchTab(EditorTab.colors)),
+    ),
+    EditorTab.insert => InsertPanel(editor: editor),
+    EditorTab.text => InsertPanel(key: const Key('text-panel'), editor: editor, text: true),
+    EditorTab.code => CodePanel(editor: editor),
+  };
+}

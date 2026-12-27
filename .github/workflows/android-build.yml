@@ -1,12 +1,26 @@
-# Reusable Android build. The run number becomes the versionCode, so every
-# APK installs over the previous one.
+# Reusable Android build: a release APK signed with the app's own key.
+#
+# Android installs an update only when it is signed with the same key and has a
+# higher versionCode than the app on the phone. The key comes from two
+# repository secrets (see "Releasing" in the README) and the versionCode from
+# the clock, so it always grows, whichever workflow built the APK.
 name: Android build
 
 on:
   workflow_call:
+    inputs:
+      require_release_key:
+        description: Fail when the signing secrets are missing
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
     outputs:
       tag:
-        description: Release tag, e.g. v2.0.0-build42
+        description: Release tag, e.g. v3.0.0-build42
         value: ${{ jobs.apk.outputs.tag }}
       artifact:
         description: Name of the uploaded APK artifact
@@ -14,6 +28,10 @@ on:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: code
 
 jobs:
   apk:
@@ -30,20 +48,39 @@ jobs:
         with:
           java: "true"
 
+      - name: Prepare the signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          REQUIRED: ${{ inputs.require_release_key }}
+        run: ./tool/prepare_signing_key.sh
+
       - name: Read app version
         id: version
+        env:
+          SUFFIX: ${{ steps.key.outputs.suffix }}
         run: |
-          version=$(grep '^version:' pubspec.yaml | sed -E 's/version: *([^+]+).*/\1/')
+          version=$(./tool/app_version.sh)
           tag="v$version-build${{ github.run_number }}"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "artifact=svg-motion-gallery-$tag" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$version"
+            echo "code=$(($(date -u +%s) / 60))"
+            echo "tag=$tag"
+            echo "artifact=svg-motion-gallery-$tag$SUFFIX"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Build APK
         run: >
           flutter build apk --release
           --build-name=${{ steps.version.outputs.version }}
-          --build-number=${{ github.run_number }}
+          --build-number=${{ steps.version.outputs.code }}
+
+      - name: Check the signature and version of the APK
+        env:
+          EXPECTED_CERTIFICATE: ${{ steps.key.outputs.certificate }}
+          EXPECTED_CODE: ${{ steps.version.outputs.code }}
+        run: ./tool/verify_apk.sh build/app/outputs/flutter-apk/app-release.apk
 
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-release.apk "${{ steps.version.outputs.artifact }}.apk"
@@ -52,5 +89,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.version.outputs.artifact }}
-          path: ${{ steps.version.outputs.artifact }}.apk
+          path: code/${{ steps.version.outputs.artifact }}.apk
           if-no-files-found: error

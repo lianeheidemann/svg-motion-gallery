@@ -28,6 +28,7 @@ runs:
 
     - name: Resolve workspace dependencies
       shell: bash
+      working-directory: code
       run: |
         flutter --version
         flutter pub get

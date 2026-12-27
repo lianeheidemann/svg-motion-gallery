@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: code
+
 jobs:
   checks:
     name: Format, analyze & test
@@ -18,7 +22,7 @@ jobs:
 
       - uses: ./.github/actions/setup-flutter
 
-      - name: Run tool/check.sh
+      - name: Run code/tool/check.sh
         run: ./tool/check.sh
 
       - name: Upload coverage
@@ -27,6 +31,6 @@ jobs:
         with:
           name: coverage
           path: |
-            coverage/lcov.info
-            packages/*/coverage/lcov.info
+            code/coverage/lcov.info
+            code/packages/*/coverage/lcov.info
           if-no-files-found: ignore
