@@ -1,5 +1,15 @@
 # The code
 
+<p>
+  <img height="21" alt="Flutter 3.47" src="https://img.shields.io/badge/Flutter-3.47-02569B?style=for-the-badge&labelColor=0D1117&logo=flutter&logoColor=white" />
+  <img height="21" alt="Dart 3.13" src="https://img.shields.io/badge/Dart-3.13-0175C2?style=for-the-badge&labelColor=0D1117&logo=dart&logoColor=white" />
+  <img height="21" alt="Kotlin 2.4" src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&labelColor=0D1117&logo=kotlin&logoColor=white" />
+  <img height="21" alt="Gradle 9.3" src="https://img.shields.io/badge/Gradle-9.3-02303A?style=for-the-badge&labelColor=0D1117&logo=gradle&logoColor=white" />
+  <img height="21" alt="SVG SMIL" src="https://img.shields.io/badge/SVG-SMIL-FFB13B?style=for-the-badge&labelColor=0D1117&logo=svg&logoColor=white" />
+  <img height="21" alt="CSS animations" src="https://img.shields.io/badge/CSS-animations-663399?style=for-the-badge&labelColor=0D1117&logo=css&logoColor=white" />
+  <img height="21" alt="Material Design 3" src="https://img.shields.io/badge/Material%20Design-3-6750A4?style=for-the-badge&labelColor=0D1117&logo=materialdesign&logoColor=white" />
+</p>
+
 How the app is built. The rules for changing it, the commands and the guide for
 new interfaces are in [AGENTS.md](../AGENTS.md); what the app does for its users
 is in the [main README](../README.md).
