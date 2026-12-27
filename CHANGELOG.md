@@ -21,6 +21,8 @@ Versions before 3.0.0 are described in the
 
 ### Changed
 
+- New blue butterfly artwork in the gallery header, Android launcher and startup screen.
+
 - Renaming an SVG always renames the real file on the phone.
 - New downloads show up when you come back to the app, without pulling the list.
 - *Restore samples* only brings back the ones that are missing.
