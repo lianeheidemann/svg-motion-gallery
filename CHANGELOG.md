@@ -26,7 +26,8 @@ Versions before 3.0.0 are described in the
 - Renaming an SVG always renames the real file on the phone.
 - New downloads show up when you come back to the app, without pulling the list.
 - *Restore samples* only brings back the ones that are missing.
-- The gallery's subtitle is shorter.
+- The gallery's subtitle is shorter, and the viewer no longer explains the light and
+  dark buttons in a sentence.
 
 ### Fixed
 

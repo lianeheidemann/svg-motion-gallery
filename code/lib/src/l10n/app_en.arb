@@ -74,7 +74,6 @@
   "next": "Next",
   "pageOf": "{current} of {total}",
   "variantTitle": "Light and dark versions",
-  "variantHint": "This SVG changes with the theme. Choose which version to show.",
   "variantAuto": "App theme",
   "variantLight": "Light",
   "variantDark": "Dark",

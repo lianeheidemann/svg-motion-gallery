@@ -126,7 +126,6 @@
     }
   },
   "variantTitle": "Versão clara e escura",
-  "variantHint": "Este SVG muda conforme o tema. Escolha qual versão exibir.",
   "variantAuto": "Tema do app",
   "variantLight": "Clara",
   "variantDark": "Escura",

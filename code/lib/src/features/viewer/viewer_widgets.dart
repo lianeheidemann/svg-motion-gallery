@@ -163,7 +163,6 @@ class VariantSelector extends StatelessWidget {
       icon: Icons.contrast_rounded,
       title: l10n.variantTitle,
       children: [
-        Text(l10n.variantHint, style: TextStyle(color: GalleryColors.of(context).muted)),
         Wrap(
           spacing: 8,
           runSpacing: 8,
