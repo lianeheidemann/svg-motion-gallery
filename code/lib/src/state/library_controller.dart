@@ -404,20 +404,6 @@ class LibraryController extends ChangeNotifier {
     return updated;
   }
 
-  /// Brings back the bundled demos that are missing, as files on the phone
-  /// when access allows.
-  Future<void> restoreDemos() async {
-    final added = await _repository.restoreDemos(_documents, skipExisting: true);
-    for (final entry in added) {
-      _cache[entry.document.id] = entry.content;
-    }
-    _documents.insertAll(0, added.map((entry) => entry.document));
-    notifyListeners();
-    // One already running may be past the step that moves them.
-    await _refresh;
-    await refreshDevice();
-  }
-
   Future<SvgDocument?> _replace(
     SvgDocument document,
     SvgDocument Function(SvgDocument current) update,

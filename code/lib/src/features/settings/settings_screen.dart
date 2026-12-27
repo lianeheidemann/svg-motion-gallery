@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import '../../app_scope.dart';
 import '../../data/app_settings.dart';
 import '../../l10n/l10n.dart';
-import '../../state/library_controller.dart';
-import '../../widgets/notices.dart';
 
 /// Playback, appearance and file preferences. The theme and the
 /// language are switched from the home screen, so they are not repeated here.
@@ -21,13 +19,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// only resized on release: rescaling mid-drag would move the slider away
   /// from the finger.
   int? _uiScalePercent;
-
-  Future<void> _restoreDemos(LibraryController library) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = context.l10n;
-    await library.restoreDemos();
-    messenger.showNotice(l10n.demosRestored);
-  }
 
   String _accentName(AppLocalizations l10n, AccentColor accent) => switch (accent) {
     AccentColor.blue => l10n.accentBlue,
@@ -137,19 +128,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SettingSwitchTile(
                       key: const Key('setting-auto-format'),
                       title: l10n.autoFormat,
-                      subtitle: l10n.autoFormatSubtitle,
                       value: value.autoFormatCode,
                       onChanged: settings.setAutoFormatCode,
-                    ),
-                    const Divider(height: 1),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        key: const Key('restore-demos'),
-                        onPressed: () => _restoreDemos(services.library),
-                        icon: const Icon(Icons.auto_awesome_outlined),
-                        label: Text(l10n.restoreDemos),
-                      ),
                     ),
                   ],
                 ),

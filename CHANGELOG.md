@@ -2,11 +2,25 @@
 
 What changed in each version of the app, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the numbers follow
-[Semantic Versioning](https://semver.org/): a new first number means something
-was removed or works differently, the second a new feature, the third only fixes.
+[Semantic Versioning](https://semver.org/): a new first number means the
+app works in a different way, the second a feature added or removed, the third only
+fixes.
 
 Versions before 3.0.0 are described in the
 [releases](https://github.com/lianeheidemann/svg-motion-gallery/releases).
+
+## [3.1.0]
+
+### Changed
+
+- The cards in the gallery show only the size of the file. Its folder is still in the
+  viewer, under *Information*.
+- *Auto format* in the settings is now *Format code automatically*, without the
+  explanation under it.
+
+### Removed
+
+- *Restore samples*, in the settings. A deleted sample does not come back.
 
 ## [3.0.0]
 

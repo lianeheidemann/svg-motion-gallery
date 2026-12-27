@@ -373,9 +373,8 @@ void main() {
       expect(library.contentOf(named(library, 'wave.svg')), _plain);
     });
 
-    test('identical files are reused, also when the samples are restored', () async {
-      final library = await open();
-      await library.restoreDemos();
+    test('identical files are reused when the app is reinstalled', () async {
+      await open();
       expect(moved(), hasLength(bundledDemos().length));
 
       // Reinstalled: the app starts empty but the files are still there.
@@ -483,13 +482,5 @@ void main() {
     await library.refreshDevice();
     await pumpEventQueue();
     expect(library.visible.map((doc) => doc.name), contains('later.svg'));
-  });
-
-  test('restoring the samples without file access brings back only the missing ones', () async {
-    final library = await open(granted: false);
-    await library.delete(named(library, 'wave.svg'));
-    await library.restoreDemos();
-    await library.restoreDemos();
-    expect(library.documents.map((doc) => doc.name).toList()..sort(), bundledDemos()..sort());
   });
 }

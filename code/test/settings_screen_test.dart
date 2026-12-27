@@ -34,26 +34,4 @@ void main() {
       const Color(0xFFFF4D8D),
     );
   });
-
-  testWidgets('leaving while the samples are restored is quiet, and they are back', (tester) async {
-    final services = await testServices(tester);
-    await services.library.deleteMany(services.library.documents);
-    await pumpApp(tester, services);
-    await tester.tap(find.byTooltip('Configurações'));
-    await tester.pumpAndSettle();
-    final restore = find.byKey(const Key('restore-demos'));
-    await tester.scrollUntilVisible(restore, 200, scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    await tester.tap(restore);
-    await tester.pump();
-    await tester.tap(find.byType(BackButton));
-    // The samples are read from the real asset files.
-    for (var i = 0; i < 100 && services.library.documents.isEmpty; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-      await tester.pump();
-    }
-    await tester.pumpAndSettle();
-    expect(services.library.documents, hasLength(bundledDemos().length));
-    expect(find.text('Exemplos adicionados à galeria'), findsOneWidget);
-  });
 }

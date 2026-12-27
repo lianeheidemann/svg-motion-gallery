@@ -180,9 +180,9 @@ class ExampleScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 FilledButton.icon(
-                  key: const Key('example-restore'),
-                  onPressed: library.restoreDemos,
-                  icon: const Icon(Icons.restore_rounded),
+                  key: const Key('example-refresh'),
+                  onPressed: library.refreshDevice,
+                  icon: const Icon(Icons.refresh_rounded),
                   label: Text(l10n.exampleAction),
                 ),
               ],
@@ -318,6 +318,6 @@ void main() {
 - Describe what users notice in [CHANGELOG.md](CHANGELOG.md), under the version
   being prepared.
 - `version` in `code/pubspec.yaml` is the only place the number is written: first
-  number for something removed or incompatible, second for a new feature, third
-  for fixes.
+  number when the app works in a different way, second for a feature added or
+  removed, third for fixes.
 - Only the *Release* workflow publishes. See [Releasing](README.md#releasing).
