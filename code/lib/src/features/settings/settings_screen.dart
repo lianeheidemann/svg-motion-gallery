@@ -128,7 +128,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SettingSwitchTile(
                       key: const Key('setting-auto-format'),
                       title: l10n.autoFormat,
-                      subtitle: l10n.autoFormatSubtitle,
                       value: value.autoFormatCode,
                       onChanged: settings.setAutoFormatCode,
                     ),

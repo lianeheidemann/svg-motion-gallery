@@ -15,6 +15,8 @@ Versions before 3.0.0 are described in the
 
 - The cards in the gallery show only the size of the file. Its folder is still in the
   viewer, under *Information*.
+- *Auto format* in the settings is now *Format code automatically*, without the
+  explanation under it.
 
 ### Removed
 
