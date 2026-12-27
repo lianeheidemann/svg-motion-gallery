@@ -23,7 +23,7 @@ This one shows every SVG on the phone, plays it, and edits it visually or in cod
 
 <div align="center">
 
-<img width="100%" alt="The gallery, the viewer and the editor" src="docs/interface/svg-gallery-interface-v10.webp" />
+<img width="100%" alt="The gallery, the viewer and the editor" src="docs/interface/svg-gallery-interface-v11.webp" />
 
 </div>
 
