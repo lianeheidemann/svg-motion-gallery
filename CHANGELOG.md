@@ -8,6 +8,13 @@ was removed or works differently, the second a new feature, the third only fixes
 Versions before 3.0.0 are described in the
 [releases](https://github.com/lianeheidemann/svg-motion-gallery/releases).
 
+## [3.0.1]
+
+### Changed
+
+- The cards in the gallery show only the size of the file. Its folder is still in the
+  viewer, under *Information*.
+
 ## [3.0.0]
 
 ### Added

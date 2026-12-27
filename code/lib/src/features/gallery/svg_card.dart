@@ -69,7 +69,6 @@ class _SvgCardState extends State<SvgCard> {
       });
     }
     final adaptive = loaded && library.metadataOf(document).themeSupport.isAdaptive;
-    final folder = document.folder?.split('/').lastWhere((s) => s.isNotEmpty, orElse: () => '');
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -144,10 +143,7 @@ class _SvgCardState extends State<SvgCard> {
                             ),
                           ),
                           Text(
-                            [
-                              l10n.bytes(document.sizeBytes),
-                              if (folder != null && folder.isNotEmpty) folder,
-                            ].join(' · '),
+                            l10n.bytes(document.sizeBytes),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(color: muted),
